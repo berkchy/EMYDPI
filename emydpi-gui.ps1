@@ -3,7 +3,7 @@
 param([switch]$NoElevate)
 
 $ErrorActionPreference = 'Stop'
-$Version = '2.6.2'
+$Version = '2.7.0'
 $Dir     = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Main    = Join-Path $Dir 'emydpi.ps1'
 $ServiceDir = Join-Path $env:ProgramFiles 'EMYDPI'
@@ -858,6 +858,9 @@ function Show-Status($s) {
     if ($c.Count) {
         $ui.ProblemText.Text = "$($c -join ', ') çalışıyor. EMYDPI ile aynı işi yaptığı için ikisi birlikte çalışamaz. $(if (Is-Installed) { 'Onar' } else { 'Kur' })'a basınca durdurmayı seçebilirsin."
         $ui.ProblemBox.Visibility = 'Visible'
+    } elseif ($s.portbusy) {
+        $ui.ProblemText.Text = "443 portunu $($s.portbusy) kullanıyor, EMYDPI bu yüzden çalışamıyor. $(if (Is-Installed) { 'Onar' } else { 'Kur' })'a basınca kapatmayı seçebilirsin."
+        $ui.ProblemBox.Visibility = 'Visible'
     } else { $ui.ProblemBox.Visibility = 'Collapsed' }
 
     if ($script:firstStatus) {
@@ -1060,7 +1063,16 @@ $AfterAction = {
         2 { Show-Dialog 'hosts dosyasına yazılamadı' "Windows Güvenliği koruma geçmişini ve dosya izinlerini kontrol et.`n`nPaketi resmî sürümün SHA-256 değeriyle doğrula. Yönetilen bir bilgisayarsa yöneticine danış." @($close, $retry) }
         3 { Show-Dialog 'Bu bilgisayarda çalışmaz' (($all -split "`n" | Where-Object { $_ -match '^\[!\]' }) -replace '^\[!\]\s*', '' -join "`n") }
         4 { $who = [regex]::Match($all, 'kullanıyor: (.+)').Groups[1].Value.Trim()
-            Show-Dialog '443 portu dolu' "EMYDPI'nin kullandığı 443 portunu başka bir program kullanıyor:`n$who`n`nBu programı kapat, sonra tekrar dene." @($close, $retry) }
+            $text = "EMYDPI yalnızca 443 portunda çalışabilir ve bu portu şu an başka bir program kullanıyor:`n$who`n`n"
+            if ($all -match 'senin için kapatabilir') {
+                $text += $(if ($who -match 'hizmet:') { 'İstersen EMYDPI bu hizmeti durdurur ve Windows açılışında kendiliğinden başlamasını kapatır. Hizmet silinmez, gerektiğinde Hizmetler ekranından yeniden başlatabilirsin.' }
+                           else { 'İstersen EMYDPI bu programı kapatır. Program yeniden açılırsa portu tekrar alır. İkisini birlikte kullanacaksan o programın portunu değiştir.' })
+                Show-Dialog '443 portu dolu' $text @(@{ T = 'Vazgeç'; S = 'Btn' }, @{ T = 'Durdur ve kur'; S = 'Primary'; A = {
+                    if ($script:installFlag -notmatch 'FreePort') { $script:installFlag += ' -FreePort' }
+                    Start-Install } })
+            } else {
+                Show-Dialog '443 portu dolu' ($text + 'Bu, Windows''un ortak bir işlemi olduğu için EMYDPI kapatmaz. Portu kullanan özelliği kendin kapat, sonra tekrar dene.') @($close, $retry)
+            } }
         7 { Show-Dialog 'Proxy başlamadı' "Günlükte 443 portunu kullanan işlemi ve Windows Güvenliği koruma geçmişini kontrol et.`n`nPaketi resmî sürümün SHA-256 değeriyle doğrula." @($close, $retry) }
         default {
             Add-Row $ui.WorkList $ui.WorkScroll "[!] İşlem tamamlanamadı (kod $code)."

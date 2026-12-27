@@ -11,6 +11,7 @@ import ipaddress
 import os
 import random
 import re
+import shutil
 import signal
 import socket
 import ssl
@@ -21,7 +22,7 @@ import threading
 import time
 import urllib.request
 
-VERSION = "2.6.2"
+VERSION = "2.7.0"
 STATE_VERSION = "v9:"
 
 BEGIN_MARK = "# >>> EMYDPI BASLANGIC (otomatik - elle duzenlemeyin)"
@@ -297,7 +298,32 @@ def load_dns_cache(allowed_suffixes):
         pass
 
 
+def embedded_address(host):
+    # Roblox veri merkezi adları adresi içinde taşır: sin2-128-116-97-3.roblox.com -> 128.116.97.3
+    # Bu adlar için DNS beklenmez. Yerel ve özel ağ adresleri kabul edilmez.
+    zone = ".roblox.com"
+    if not host.endswith(zone):
+        return None
+    parts = host[:-len(zone)].split("-")
+    if len(parts) != 5 or not parts[0] or "." in parts[0]:
+        return None
+    octets = []
+    for part in parts[1:]:
+        if not (1 <= len(part) <= 3 and part.isascii() and part.isdigit() and int(part) <= 255):
+            return None
+        octets.append(int(part))
+    a, b = octets[0], octets[1]
+    if a in (0, 10, 127) or a >= 224 or (a, b) in ((169, 254), (192, 168)):
+        return None
+    if (a == 172 and 16 <= b <= 31) or (a == 100 and 64 <= b <= 127):
+        return None
+    return ".".join(str(o) for o in octets)
+
+
 def resolve_host(host):
+    direct = embedded_address(host)
+    if direct:
+        return [direct]
     with CACHE_LOCK:
         entry = DNS_CACHE.get(host)
         if entry:
@@ -815,10 +841,59 @@ def enable_and_restart_service():
     subprocess.run(["systemctl", "restart", "emydpi.service"], check=True)
 
 
+def service_active():
+    res = subprocess.run(["systemctl", "is-active", "--quiet", "emydpi.service"])
+    return res.returncode == 0
+
+
+def port_owner(port=443):
+    """443 portunu tutan programın adı. Port boşsa None, program bulunamazsa boş metin döner."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        probe.bind(("127.0.0.1", port))
+        return None
+    except OSError:
+        pass
+    finally:
+        probe.close()
+    try:
+        out = subprocess.run(["ss", "-ltnpH", f"sport = :{port}"], capture_output=True, text=True).stdout
+        found = re.search(r'users:\(\("([^"]+)",pid=(\d+)', out)
+        if found:
+            return f"{found.group(1)} (PID {found.group(2)})"
+    except OSError:
+        pass
+    return ""
+
+
+def wait_listening(port=443, seconds=6.0):
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                return True
+        except OSError:
+            time.sleep(0.3)
+    return False
+
+
 def install(services=("Discord", "Roblox"), mode="auto"):
     if os.geteuid() != 0:
         print("[!] Kurulum için root/sudo yetkisi gerekir.")
         return 1
+    if not shutil.which("systemctl") or not os.path.isdir("/run/systemd/system"):
+        print("[!] Bu sistemde systemd çalışmıyor. EMYDPI arka plan servisini systemd ile kurar.")
+        print("[i] Kurmadan denemek için: sudo python3 emydpi.py run   (terminal açık kaldığı sürece çalışır, /etc/hosts kayıtlarını kendin eklemen gerekir)")
+        return 3
+    if not service_active():
+        owner = port_owner(443)
+        if owner is not None:
+            print("[!] 443 portunu başka bir program kullanıyor" + (f": {owner}" if owner else "."))
+            print("[i] EMYDPI yalnızca 443 portunda çalışabilir. nginx, Apache ve Caddy gibi yerel web sunucuları bu portu kullanır.")
+            print("[i] Hangi program olduğunu görmek için: sudo ss -ltnp 'sport = :443'")
+            print("[i] O programı durdur (örnek: sudo systemctl disable --now nginx) veya portunu değiştir, sonra kurulumu yeniden çalıştır.")
+            return 4
     os.makedirs(INSTALL_DIR, exist_ok=True)
     src_py = os.path.abspath(__file__)
     dst_py = os.path.join(INSTALL_DIR, "emydpi.py")
@@ -852,7 +927,12 @@ WantedBy=multi-user.target
         f.write(unit)
     subprocess.run(["systemctl", "daemon-reload"], check=True)
     enable_and_restart_service()
-    print("[+] systemd servisi (emydpi.service) kuruldu ve başlatıldı.")
+    if not wait_listening(443):
+        print("[!] Servis kuruldu ancak 443 portunu dinlemiyor.")
+        print("[i] Nedeni görmek için: sudo journalctl -u emydpi.service -n 30 --no-pager")
+        return 7
+    print("[+] systemd servisi (emydpi.service) kuruldu ve çalışıyor. Bilgisayar açılışında kendiliğinden başlar.")
+    print("[i] Discord'u, Roblox'u veya tarayıcını tamamen kapatıp yeniden aç.")
     return 0
 
 
@@ -878,6 +958,9 @@ def status():
     print(f"  /etc/hosts : {'aktif' if hosts_on else 'yok'}")
     print(f"  Servis     : {svc_state}")
     print(f"  Son yöntem : {STRATEGIES[LEARNED_IDX]}")
+    if hosts_on and svc_state != "active":
+        print("[!] Yönlendirme açık ama servis çalışmıyor: Discord/Roblox bağlanamaz. Başlatmak için: sudo ./emydpi.sh start")
+        print("[i] Başlamıyorsa nedeni: sudo journalctl -u emydpi.service -n 30 --no-pager")
     return 0
 
 

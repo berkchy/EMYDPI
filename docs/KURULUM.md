@@ -48,32 +48,98 @@ Ayrıntılar, otomatik başlatma ve telefon sorunları: **[Android rehberi](../a
 
 ## Linux
 
-**Gereken:** systemd kullanan bir dağıtım (Fedora, Ubuntu, Arch gibi) ve Python 3. Başka paket gerekmez.
+**Gereken:** systemd kullanan bir dağıtım (Ubuntu, Debian, Linux Mint, Fedora, Arch, Manjaro gibi) ve Python 3. Başka paket, sürücü veya derleme gerekmez.
 
-1. Bu satırları terminale yapıştır:
+### 1. Hazırlık
 
-   ```bash
-   curl -fLO https://github.com/yigitislamoglu/EMYDPI/releases/latest/download/EMYDPI-Linux.tar.gz
-   tar xzf EMYDPI-Linux.tar.gz
-   cd linux
-   sudo ./emydpi.sh install
-   ```
-
-2. Discord'u veya tarayıcını kapatıp yeniden aç.
-
-Discord ve Roblox seçili gelir. Üçünü birden kurmak için:
+Terminali aç (çoğu masaüstünde Ctrl+Alt+T). Python 3 çoğu dağıtımda kurulu gelir, şu komutla bak:
 
 ```bash
-sudo ./emydpi.sh install --services Discord,Roblox,Wattpad
+python3 --version
 ```
+
+"komut bulunamadı" derse kur:
+
+| Dağıtım | Komut |
+| --- | --- |
+| Ubuntu, Debian, Linux Mint, Pop!_OS | `sudo apt update && sudo apt install -y python3 curl` |
+| Fedora | `sudo dnf install -y python3 curl` |
+| Arch, Manjaro, EndeavourOS | `sudo pacman -S --needed python curl` |
+| openSUSE | `sudo zypper install -y python3 curl` |
+
+### 2. İndir ve kur
+
+Bu dört satırı sırayla terminale yapıştır:
+
+```bash
+curl -fLO https://github.com/yigitislamoglu/EMYDPI/releases/latest/download/EMYDPI-Linux.tar.gz
+tar xzf EMYDPI-Linux.tar.gz
+cd linux
+sudo bash emydpi.sh install
+```
+
+`sudo` parolanı sorar. Yazarken ekranda görünmez, yazıp Enter'a bas. Sonunda şu satırı görmelisin:
+
+```text
+[+] systemd servisi (emydpi.service) kuruldu ve çalışıyor. Bilgisayar açılışında kendiliğinden başlar.
+```
+
+Discord ve Roblox seçili gelir. Farklı bir seçim için kurulum komutunu şöyle yaz:
+
+```bash
+sudo bash emydpi.sh install --services Discord,Roblox,Wattpad
+sudo bash emydpi.sh install --services Discord
+```
+
+### 3. Uygulamayı yeniden aç
+
+Discord'u, Roblox'u veya tarayıcını **tamamen** kapatıp yeniden aç. Discord simge durumunda çalışmaya devam ediyorsa tepsi simgesinden **Quit** de.
+
+### 4. Çalıştığını kontrol et
+
+```bash
+./emydpi.sh status
+```
+
+Şuna benzer bir çıktı görmelisin:
+
+```text
+  /etc/hosts : aktif
+  Servis     : active
+```
+
+Discord yine açılmıyorsa hattında çalışan yöntemi buldur, sonra Discord'u yeniden aç:
+
+```bash
+./emydpi.sh test
+```
+
+### Komutlar
+
+Komutları indirdiğin `linux` klasörünün içinde çalıştır.
 
 | Ne yapmak istiyorsun? | Komut |
 | --- | --- |
 | Çalışıyor mu bakmak | `./emydpi.sh status` |
 | Hattında çalışan yöntemi bulmak | `./emydpi.sh test` |
-| Durdurmak veya başlatmak | `sudo ./emydpi.sh stop` · `sudo ./emydpi.sh start` |
-| Güncellemek | Yeni paketi indirip kurulum adımlarını tekrarla |
-| Kaldırmak | `sudo ./emydpi.sh uninstall` |
+| Son kayıtları görmek | `./emydpi.sh log` |
+| Durdurmak veya başlatmak | `sudo bash emydpi.sh stop` · `sudo bash emydpi.sh start` |
+| Güncellemek | Yeni paketi indirip 2. adımı tekrarla |
+| Kaldırmak | `sudo bash emydpi.sh uninstall` |
+
+Hiçbir şey yazmadan `./emydpi.sh` çalıştırırsan numaralı bir menü açılır.
+
+### Kurulum bilgisayarında neyi değiştirir?
+
+- Programı `/opt/emydpi/emydpi.py` konumuna kopyalar.
+- `/etc/hosts` dosyasına yalnızca seçtiğin servislerin adreslerini, işaretli bir blok içinde ekler. Dosyanın geri kalanına dokunmaz.
+- `emydpi.service` adında bir systemd servisi kurar. Servis yalnızca bilgisayarın içinde (`127.0.0.1:443`) dinler.
+
+Sistem DNS ayarın, güvenlik duvarın ve diğer sitelerin trafiği değişmez. **Kaldır** komutu bu üçünü de geri alır.
+
+EMYDPI durdurulduğunda `/etc/hosts` kayıtları yerinde kalır, bu yüzden seçili servisler bağlanamaz. Tekrar açmak için başlat, tamamen bırakmak için kaldır.
+
+Kurulum hata verirse: [Sorun çözme → Linux](SORUN-COZME.md#linux)
 
 ## macOS
 

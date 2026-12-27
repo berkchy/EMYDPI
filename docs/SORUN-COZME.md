@@ -15,6 +15,10 @@
 | Antivirüs "Trojan" dedi veya dosyayı sildi | [Çözüm](#antivirüs-uyarısı) |
 | Kurulum yarım kaldı | [Çözüm](#kurulum-tamamlanmadı) |
 | "443 portu dolu" | [Çözüm](#443-portu-dolu) |
+| Oyunda veya seste ping yükseldi | [Çözüm](#ping-yükseldi) |
+| Panel geç açılıyor | [Çözüm](#panel-geç-açılıyor) |
+| Linux'ta kuramadım | [Çözüm](#linux) |
+| Mac'te çalışmıyor | [Çözüm](#macos) |
 | GoodbyeDPI, zapret veya SplitWire kullanıyordum | [Çözüm](#goodbyedpi-zapret-splitwire) |
 | Başka siteler de açılmıyor | [Çözüm](#diğer-siteler-de-açılmıyor) |
 | Telefonda sorun var | [Android rehberi](../android/KURULUM.md#sorun-mu-var) |
@@ -83,6 +87,8 @@ Panel nedenini ekranda yazar. En sık görülenler:
 | Mesaj | Ne yapmalı? |
 | --- | --- |
 | 443 portunu başka bir program kullanıyor | [443 portu dolu](#443-portu-dolu) |
+| Hizmet veya tepsi işlemi hâlâ açık | 2.7.0'da düzeltildi. [Son sürümü](https://github.com/yigitislamoglu/EMYDPI/releases/latest) indirip **Onar**'a bas. |
+| Windows hizmeti kurulamadı | Mesajın devamında neden yazar. **Bağlantı testi**'ni çalıştırıp raporu bize gönder, neden raporun sonundaki **Kurulum durumu** bölümünde de yer alır. |
 | hosts dosyası değiştirilemedi | Antivirüsün `hosts` korumasının uyarı kaydına bak ve bize bildir. EMYDPI mümkünse DNS kuralıyla devam eder. |
 | Bu Windows sürümü desteklenmiyor | Windows'u güncelle. En az Windows 10 1809 gerekir. |
 | PowerShell bu bilgisayarda kısıtlanmış | Okul veya iş bilgisayarı kuralıdır. EMYDPI bu bilgisayarda çalışmaz. |
@@ -91,7 +97,59 @@ Sorunu giderdikten sonra EMYDPI panelinde **Kur** veya **Onar**'a bas.
 
 ## 443 portu dolu
 
-EMYDPI bilgisayarının içindeki 443 numaralı kapıyı kullanır. XAMPP, Apache, IIS veya VMware aynı kapıyı tutuyor olabilir. Mesajda programın adı yazar. Onu kapat, sonra **Onar**'a bas.
+EMYDPI bilgisayarının içindeki 443 numaralı kapıyı kullanır ve başka bir kapıda çalışamaz. XAMPP, Apache, IIS, VMware veya yerel bir web sunucusu aynı kapıyı tutuyor olabilir.
+
+Panel bu programın adını, varsa bağlı olduğu Windows hizmetini yazar ve ne yapacağını sorar:
+
+- **Durdur ve kur:** Program bir Windows hizmetiyse EMYDPI onu durdurur ve Windows açılışında kendiliğinden başlamasını kapatır. Hizmet silinmez, **Hizmetler** ekranından yeniden başlatabilirsin. Sıradan bir programsa yalnızca kapatılır.
+- **Vazgeç:** Hiçbir şeye dokunulmaz.
+
+EMYDPI senin onayın olmadan hiçbir programı kapatmaz. Windows'un ortak işlemlerine (IIS'in çekirdek tarafı gibi) hiç dokunmaz, o durumda portu kullanan özelliği kendin kapatman gerekir.
+
+O programı EMYDPI ile birlikte kullanman gerekiyorsa programın kendi ayarından portunu değiştir. Örneğin XAMPP'ta Apache'nin SSL portunu 443 yerine 4433 yapabilirsin.
+
+## Ping yükseldi
+
+EMYDPI yalnızca Discord, Roblox ve Wattpad'in site ve giriş bağlantılarını (HTTPS) taşır. Roblox'un oyun içi bağlantısı ve Discord'un ses bağlantısı EMYDPI'nin içinden geçmez, doğrudan gider. Bu yüzden oyun içi ping'i ve ses gecikmesini EMYDPI değiştirmez.
+
+Yine de fark ettiysen şunlara bak:
+
+1. Panelde **Bağlantı testi**'ni çalıştır. **İnternet ve DNS** bölümündeki süreler 150 ms'nin üzerindeyse veya "cevap yok" yazıyorsa sorun hattın kendisindedir, modemi yeniden başlatıp tekrar dene.
+2. **Ayarlar → Yöntem**'de **Otomatik** seçili olsun. `frag` gibi bazı yöntemler bağlantı kurulurken belirgin gecikme ekler, Otomatik hattında en hızlı çalışanı seçer.
+3. Roblox'ta uzak bir sunucuya düştüysen oyundan çıkıp yeniden gir. 2.7.0'dan itibaren Roblox'un sunucu adresleri DNS beklenmeden çözülür.
+
+Raporunda ping'in EMYDPI açıkken ve kapalıyken kaç olduğunu yazarsan karşılaştırabiliriz.
+
+## Panel geç açılıyor
+
+2.6.2 ve öncesinde panel açılırken durumu okumak uzun sürüyordu, denediğimiz bilgisayarda 10 saniye. 2.7.0'da aynı bilgisayarda yaklaşık 2 saniyeye indi. [Son sürümü](https://github.com/yigitislamoglu/EMYDPI/releases/latest) indirip **Onar**'a bas.
+
+Panelin açık kalması gerekmez. EMYDPI kurulduktan sonra arka planda çalışır, bilgisayar açılınca kendiliğinden başlar.
+
+## Linux
+
+| Gördüğün | Ne yapmalı? |
+| --- | --- |
+| `443 portunu başka bir program kullanıyor` | Mesajda programın adı yazar. nginx, Apache veya Caddy ise `sudo systemctl disable --now nginx` gibi durdur ya da portunu değiştir, sonra kurulumu yeniden çalıştır. |
+| `Bu sistemde systemd çalışmıyor` | EMYDPI arka plan servisini systemd ile kurar. WSL, Docker kabı ve systemd kullanmayan dağıtımlarda kurulum yapılamaz. |
+| `Servis kuruldu ancak 443 portunu dinlemiyor` | `sudo journalctl -u emydpi.service -n 30 --no-pager` çıktısını bize gönder. |
+| `python3 bulunamadı` | Ubuntu/Debian: `sudo apt install python3` · Fedora: `sudo dnf install python3` · Arch: `sudo pacman -S python` |
+| `Permission denied` | Komutu `sudo bash emydpi.sh install` şeklinde çalıştır. |
+| Kurulum tamam ama Discord açılmıyor | `./emydpi.sh test` ile hattında çalışan yöntemi buldur, ardından Discord'u tamamen kapatıp aç. Sonuç değişmezse test çıktısını bize gönder. |
+
+Adım adım kurulum: [Kurulum rehberi → Linux](KURULUM.md#linux)
+
+## macOS
+
+macOS sürümü betadır (2.4.0-beta.1) ve Windows sürümü kadar denenmedi.
+
+| Gördüğün | Ne yapmalı? |
+| --- | --- |
+| macOS uygulamayı açmıyor | **Sistem Ayarları → Gizlilik ve Güvenlik** bölümünün altındaki **Yine de Aç**'a bas. Uygulamada Apple'ın ücretli imzası yok. |
+| "Yönetici iznini, sistem Ruby kurulumunu ve 443 portunun boş olduğunu kontrol et" | Üç nedenden biri olur. Parola penceresinde vazgeçtiysen **Başlat**'a yeniden basıp Mac parolanı gir. Yerel bir web sunucusu veya başka bir DPI aracı açıksa kapat. İkisi de değilse Terminal'de `ls /usr/bin/ruby` yazıp çıktısını bize gönder. |
+| Çalışıyor yazıyor ama Discord açılmıyor | **Tanı ve günlük → Bağlantı testi**'ni çalıştır, sonra Discord'u Cmd+Q ile tamamen kapatıp aç. |
+
+Bunlardan hiçbiri değilse [sorun bildirirken](https://github.com/yigitislamoglu/EMYDPI/issues/new/choose) macOS sürümünü, işlemcini (Apple M veya Intel) ve ekranda yazan mesajı ekle. Mac'ten gelen ayrıntılı bildirim henüz çok az, her rapor işe yarıyor.
 
 ## GoodbyeDPI, zapret, SplitWire
 

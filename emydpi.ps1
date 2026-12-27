@@ -1,4 +1,4 @@
-﻿# EMYDPI v2.6.2 - Discord, Roblox ve Wattpad için yerel DPI/DNS atlatma
+﻿# EMYDPI v2.7.0 - Discord, Roblox ve Wattpad için yerel DPI/DNS atlatma
 # https://github.com/yigitislamoglu/EMYDPI  (MIT)
 # 1) hosts     : seçilen servislerin alan adları -> 127.0.0.1
 # 2) DNS kuralı: sadece bu servislerin DNS sorguları EMYDPI'ye gelir, cevap şifreli DNS'ten (önce Cloudflare) verilir
@@ -32,6 +32,8 @@ param(
     [switch]$NoPrompt,
     # Çakışan programları sormadan durdur (arayüz onay aldıktan sonra kullanır)
     [switch]$StopConflicts,
+    # 443 portunu tutan programı sormadan kapat (arayüz onay aldıktan sonra kullanır)
+    [switch]$FreePort,
     # Önceki sürümlerle komut satırı uyumluluğu. Kurulum zaten sistem DNS ayarını korur.
     [switch]$SkipSystemDns
 )
@@ -331,8 +333,36 @@ function Get-ProxyProcs {
 }
 function Proxy-Running { @(Get-ProxyProcs).Count -gt 0 }
 
+# Durum sorguları aynı bilgiyi birkaç kez ister. Yalnızca okuma yapan işlemlerde tek sorgu yeter.
+$script:ServiceCacheOn = $Action -in @('status', 'statusjson')
+$script:ServiceCache = $null
 function Get-ProxyService {
-    Get-CimInstance Win32_Service -Filter "Name='$ServiceName'" -ErrorAction SilentlyContinue
+    if ($script:ServiceCacheOn -and $script:ServiceCache) { return $script:ServiceCache.Value }
+    $service = Get-CimInstance Win32_Service -Filter "Name='$ServiceName'" -ErrorAction SilentlyContinue
+    if ($script:ServiceCacheOn) { $script:ServiceCache = @{ Value = $service } }
+    return $service
+}
+
+# Bir portu dinleyen işlemler. netstat, Get-NetTCPConnection'dan yaklaşık on kat hızlıdır.
+# Dinleyen satırda karşı adres 0.0.0.0:0 veya [::]:0 olur, durum sözcüğü Windows diline göre değişebilir.
+function Get-Listeners([int]$Port) {
+    try {
+        $exe = Join-Path $env:SystemRoot 'System32\netstat.exe'
+        $rows = @(); $seen = 0
+        foreach ($proto in 'TCP', 'TCPv6') {
+            foreach ($line in @(& $exe -ano -p $proto)) {
+                $m = [regex]::Match([string]$line, '^\s*TCP\s+(\S+):(\d+)\s+(?:0\.0\.0\.0|\[::\]):0\s+\S.*?\s(\d+)\s*$')
+                if (-not $m.Success) { continue }
+                $seen++
+                if ([int]$m.Groups[2].Value -eq $Port) {
+                    $rows += [pscustomobject]@{ LocalAddress = $m.Groups[1].Value.Trim('[', ']'); OwningProcess = [int]$m.Groups[3].Value }
+                }
+            }
+        }
+        if ($seen) { return @($rows) }
+    } catch { }
+    return @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+        ForEach-Object { [pscustomobject]@{ LocalAddress = [string]$_.LocalAddress; OwningProcess = [int]$_.OwningProcess } })
 }
 
 function Get-ProxyPids {
@@ -349,14 +379,14 @@ function Proxy-Ready {
         $ids = @([int]$service.ProcessId)
     } else { $ids = @(Get-ProxyPids) }
     if (-not $ids.Count) { return $false }
-    $listeners = @(Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 443 -State Listen -ErrorAction SilentlyContinue)
+    $listeners = @(Get-Listeners 443 | Where-Object { $_.LocalAddress -eq '127.0.0.1' })
     return [bool](@($listeners | Where-Object { $ids -contains [int]$_.OwningProcess }).Count)
 }
 
 function Test-UpdateBridgeReady {
     $ids = @(Get-ProxyPids)
     if (-not $ids.Count) { return $false }
-    $listeners = @(Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $UpdateBridgePort -State Listen -ErrorAction SilentlyContinue)
+    $listeners = @(Get-Listeners $UpdateBridgePort | Where-Object { $_.LocalAddress -eq '127.0.0.1' })
     return [bool](@($listeners | Where-Object { $ids -contains [int]$_.OwningProcess }).Count)
 }
 
@@ -693,12 +723,23 @@ function Get-Conflicts {
     $list = @()
     Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match $ConflictPattern } |
         ForEach-Object { $list += [pscustomobject]@{ Kind = 'program'; Name = $_.ProcessName; Info = $_.Id } }
-    Get-CimInstance Win32_Service -ErrorAction SilentlyContinue |
-        Where-Object { ($_.Name -match $ConflictPattern -or $_.DisplayName -match $ConflictPattern) -and ($_.State -eq 'Running' -or $_.StartMode -ne 'Disabled') } |
-        ForEach-Object { $list += [pscustomobject]@{ Kind = 'servis'; Name = $_.Name; Info = $_.State } }
-    Get-CimInstance Win32_SystemDriver -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match 'windivert' -and $_.State -eq 'Running' } |
-        ForEach-Object { $list += [pscustomobject]@{ Kind = 'sürücü'; Name = $_.Name; Info = $_.State } }
+    try {
+        Add-Type -AssemblyName System.ServiceProcess
+        [ServiceProcess.ServiceController]::GetServices() |
+            Where-Object { ($_.ServiceName -match $ConflictPattern -or $_.DisplayName -match $ConflictPattern) -and
+                           ([string]$_.Status -eq 'Running' -or [string]$_.StartType -ne 'Disabled') } |
+            ForEach-Object { $list += [pscustomobject]@{ Kind = 'servis'; Name = $_.ServiceName; Info = [string]$_.Status } }
+        [ServiceProcess.ServiceController]::GetDevices() |
+            Where-Object { $_.ServiceName -match 'windivert' -and [string]$_.Status -eq 'Running' } |
+            ForEach-Object { $list += [pscustomobject]@{ Kind = 'sürücü'; Name = $_.ServiceName; Info = [string]$_.Status } }
+    } catch {
+        Get-CimInstance Win32_Service -ErrorAction SilentlyContinue |
+            Where-Object { ($_.Name -match $ConflictPattern -or $_.DisplayName -match $ConflictPattern) -and ($_.State -eq 'Running' -or $_.StartMode -ne 'Disabled') } |
+            ForEach-Object { $list += [pscustomobject]@{ Kind = 'servis'; Name = $_.Name; Info = $_.State } }
+        Get-CimInstance Win32_SystemDriver -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match 'windivert' -and $_.State -eq 'Running' } |
+            ForEach-Object { $list += [pscustomobject]@{ Kind = 'sürücü'; Name = $_.Name; Info = $_.State } }
+    }
     return @($list)
 }
 
@@ -725,15 +766,93 @@ function Resolve-Conflicts {
     }
 }
 
-function Test-Port443 {
+# 443 portunu EMYDPI dışında tutan program. Yoksa $null döner.
+$PortFixHint = 'EMYDPI bunu senin için kapatabilir.'
+function Get-PortBlocker {
     $own = @(Get-ProxyPids)
-    $busy = @(Get-NetTCPConnection -LocalPort 443 -State Listen -ErrorAction SilentlyContinue |
-              Where-Object { @('127.0.0.1', '0.0.0.0', '::') -contains $_.LocalAddress -and $own -notcontains $_.OwningProcess })
-    if ($busy.Count -eq 0) { return $true }
-    $pn = (Get-Process -Id $busy[0].OwningProcess -ErrorAction SilentlyContinue).ProcessName
-    Bad "443 portunu başka bir program kullanıyor: $pn (PID $($busy[0].OwningProcess))"
-    Info 'Bu programı kapat veya portunu değiştir, sonra tekrar dene. (XAMPP/Apache, IIS, VMware gibi programlar yapar.)'
+    $busy = @(Get-Listeners 443 | Where-Object { @('127.0.0.1', '0.0.0.0', '::') -contains $_.LocalAddress -and $own -notcontains $_.OwningProcess })
+    if ($busy.Count -eq 0) { return $null }
+    $id = [int]$busy[0].OwningProcess
+    $name = [string](Get-Process -Id $id -ErrorAction SilentlyContinue).ProcessName
+    if (-not $name) { $name = 'bilinmeyen işlem' }
+    # PID 4 Windows çekirdeğidir: portu IIS gibi bir hizmet adına tutar.
+    $filter = if ($id -eq 4) { "State='Running' AND (Name='W3SVC' OR Name='SstpSvc')" } else { "ProcessId=$id" }
+    $services = @(Get-CimInstance Win32_Service -Filter $filter -ErrorAction SilentlyContinue)
+    $protected = @('System', 'Idle', 'svchost', 'lsass', 'services', 'wininit', 'winlogon', 'csrss', 'smss')
+    # Tek hizmet varsa o durdurulur. Hizmeti olmayan sıradan program kapatılır. Ortak Windows işlemlerine dokunulmaz.
+    $how = if ($services.Count -eq 1) { 'service' } elseif (-not $services.Count -and $id -gt 4 -and $protected -notcontains $name) { 'process' } else { '' }
+    $label = "$name (PID $id)"
+    if ($services.Count) { $label += ' · hizmet: ' + (@($services | ForEach-Object { $_.DisplayName }) -join ', ') }
+    [pscustomobject]@{ Id = $id; Name = $name; Label = $label; Services = $services; How = $how }
+}
+
+function Clear-Port443($blocker) {
+    try {
+        if ($blocker.How -eq 'service') {
+            $service = $blocker.Services[0]
+            Stop-Service -Name $service.Name -Force -ErrorAction Stop
+            # Açılışta yeniden portu almasın. Silinmez, Hizmetler ekranından elle başlatılabilir.
+            if ($service.StartMode -eq 'Auto') { Set-Service -Name $service.Name -StartupType Manual -ErrorAction Stop }
+            Ok "$($service.DisplayName) hizmeti durduruldu. Artık Windows açılışında kendiliğinden başlamaz, gerektiğinde Hizmetler ekranından başlatabilirsin."
+        } elseif ($blocker.How -eq 'process') {
+            Stop-Process -Id $blocker.Id -Force -ErrorAction Stop
+            Ok "$($blocker.Name) kapatıldı."
+            Info 'Bu program yeniden açılırsa 443 portunu tekrar alır. İkisini birlikte kullanacaksan o programın portunu değiştir.'
+        } else { return $false }
+    } catch { Bad ("$($blocker.Name) kapatılamadı: " + $_.Exception.Message); return $false }
+    for ($i = 0; $i -lt 20; $i++) {
+        if (-not (Get-PortBlocker)) { return $true }
+        Start-Sleep -Milliseconds 250
+    }
     return $false
+}
+
+function Test-Port443 {
+    $blocker = Get-PortBlocker
+    if (-not $blocker) { return $true }
+    Bad "443 portunu başka bir program kullanıyor: $($blocker.Label)"
+    if ($blocker.How) {
+        $go = [bool]$FreePort
+        if (-not $go -and -not $NoPrompt) {
+            $what = if ($blocker.How -eq 'service') { 'Bu hizmeti durdurup açılışta başlamasını kapatayım mı?' } else { 'Bu programı kapatayım mı?' }
+            $go = (Read-Host "    $what (E/H)") -match '^[EeYy]'
+        }
+        if ($go) {
+            if (Clear-Port443 $blocker) { Ok '443 portu boşaldı.'; return $true }
+            Bad '443 portu boşaltılamadı.'
+            return $false
+        }
+        Info $PortFixHint
+    } else {
+        Info 'Bu, Windows''un ortak bir işlemi olduğu için EMYDPI kapatmaz. Portu kullanan özelliği (IIS, SSTP VPN sunucusu gibi) kendin kapat, sonra tekrar dene.'
+    }
+    Info 'EMYDPI yalnızca 443 portunda çalışabilir. XAMPP/Apache, IIS, VMware ve bazı yerel sunucular bu portu kullanır.'
+    return $false
+}
+
+# Son kurulum hatası bağlantı raporuna eklenir. Kurulum başarılı olunca silinir.
+$InstallNote = Join-Path $Dir 'emydpi-kurulum.txt'
+function Save-InstallNote([string]$text) {
+    try {
+        if ($text) { [IO.File]::WriteAllText($InstallNote, ((Get-Date -Format 'yyyy-MM-dd HH:mm') + ' · ' + $text), (New-Object Text.UTF8Encoding $false)) }
+        else { Remove-Item -LiteralPath $InstallNote -Force -ErrorAction SilentlyContinue }
+    } catch { }
+}
+
+function Show-InstallState {
+    Step 'Kurulum durumu'
+    $service = Get-ProxyService
+    if (-not $service) { Info 'Windows hizmeti kurulu değil.' }
+    elseif (-not (Test-ProxyServiceHealth $service)) { Info "Windows hizmeti onarım istiyor (durum: $($service.State), başlangıç: $($service.StartMode))." }
+    elseif (Proxy-Ready) { Ok 'Windows hizmeti çalışıyor.' }
+    else { Info "Windows hizmeti kurulu ancak 443 portunu dinlemiyor (durum: $($service.State))." }
+    $blocker = Get-PortBlocker
+    if ($blocker) { Info "443 portunu kullanan program: $($blocker.Label)" }
+    $c = @(Get-Conflicts)
+    if ($c.Count) { Info ('Çakışan program: ' + (@($c | ForEach-Object { $_.Name } | Select-Object -Unique) -join ', ')) }
+    if (Test-Path -LiteralPath $InstallNote) {
+        try { Info ('Son kurulum hatası: ' + ([IO.File]::ReadAllText($InstallNote)).Trim()) } catch { }
+    }
 }
 
 # ---------------- bağlantı testi ----------------
@@ -834,11 +953,19 @@ switch ($Action) {
 
         Step 'Kontroller'
         Resolve-Conflicts
-        if (-not (Test-Port443)) { exit 4 }
+        if (-not (Test-Port443)) { Save-InstallNote '443 portu dolu'; exit 4 }
 
         # Hizmet hazır olmadan yönlendirmeleri değiştirme.
         Step 'Windows hizmeti'
-        Install-ProxyService $svc
+        try { Install-ProxyService $svc }
+        catch {
+            $reason = ([string]$_.Exception.Message -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -First 1)
+            Bad "Windows hizmeti kurulamadı: $reason"
+            Info 'Bağlantı testi ekranından rapor alıp bize gönderirsen nedeni raporda görürüz.'
+            Save-InstallNote "hizmet kurulamadı: $reason"
+            exit 1
+        }
+        Save-InstallNote ''
         Step ('Yönlendirme: ' + ($svc -join ' ve '))
         $lines = @($domains | ForEach-Object { "127.0.0.1`t$_" })
         $cur = Read-Hosts
@@ -927,6 +1054,7 @@ switch ($Action) {
     'test' {
         $svc = @(Resolve-Services)
         $code = Invoke-LineTest $svc
+        try { Show-InstallState } catch { }
         exit ([int]($code | Select-Object -Last 1))
     }
 
@@ -993,7 +1121,14 @@ switch ($Action) {
         # arayüz (emydpi-gui.ps1) için
         $service = Get-ProxyService
         $serviceHealth = Test-ProxyServiceHealth $service
-        $legacy = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+        # Eski sürümün görevi yoksa yavaş görev sorgusunu atla. Kayıtlı her görevin burada bir dosyası olur.
+        $legacy = $null
+        $legacyFile = $true
+        try { $legacyFile = Test-Path -LiteralPath (Join-Path $env:SystemRoot "System32\Tasks\$TaskName") } catch { }
+        if ($legacyFile) { $legacy = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue }
+        $proxyReady = [bool](Proxy-Ready)
+        $portBusy = ''
+        if (-not $proxyReady) { try { $blocker = Get-PortBlocker; if ($blocker) { $portBusy = $blocker.Label } } catch { } }
         $taskMode = ''
         if (Test-Path -LiteralPath $ServiceConf) {
             $line = Get-Content -LiteralPath $ServiceConf | Where-Object { $_ -like 'mode=*' } | Select-Object -First 1
@@ -1009,7 +1144,8 @@ switch ($Action) {
             hosts     = [bool](Hosts-Active)
             dns       = [bool]((Get-DnsRules).Count)
             sysdns    = [bool](SystemDns-IsCloudflare)
-            proxy     = [bool](Proxy-Ready)
+            proxy     = $proxyReady
+            portbusy  = $portBusy
             task      = [bool]$serviceHealth
             taskexists = [bool]($service -or $legacy)
             taskproblem = $(if ($service -and -not $serviceHealth) { 'service' } elseif ($legacy) { 'legacy' } else { '' })

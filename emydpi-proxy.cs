@@ -29,7 +29,7 @@ using System.Threading.Tasks;
 
 public static class EmyProxy
 {
-    public const string Version = "2.6.2";
+    public const string Version = "2.7.0";
     public static int UpdateBridgePort = 44380;
 
     static readonly object LogLock = new object();
@@ -539,8 +539,33 @@ public static class EmyProxy
         return race.Ips;
     }
 
+    // Roblox veri merkezi adları adresi içinde taşır: sin2-128-116-97-3.roblox.com -> 128.116.97.3.
+    // Bu adlar için DNS beklenmez. Yerel ve özel ağ adresleri kabul edilmez.
+    static string EmbeddedAddress(string host)
+    {
+        const string zone = ".roblox.com";
+        if (host == null || !host.EndsWith(zone)) return null;
+        string[] p = host.Substring(0, host.Length - zone.Length).Split('-');
+        if (p.Length != 5 || p[0].Length == 0 || p[0].IndexOf('.') >= 0) return null;
+        int[] o = new int[4];
+        for (int i = 0; i < 4; i++)
+        {
+            string part = p[i + 1];
+            if (part.Length == 0 || part.Length > 3) return null;
+            foreach (char c in part) if (c < '0' || c > '9') return null;
+            o[i] = int.Parse(part);
+            if (o[i] > 255) return null;
+        }
+        if (o[0] == 0 || o[0] == 10 || o[0] == 127 || o[0] >= 224) return null;
+        if ((o[0] == 169 && o[1] == 254) || (o[0] == 192 && o[1] == 168)) return null;
+        if ((o[0] == 172 && o[1] >= 16 && o[1] <= 31) || (o[0] == 100 && o[1] >= 64 && o[1] <= 127)) return null;
+        return o[0] + "." + o[1] + "." + o[2] + "." + o[3];
+    }
+
     static string[] Resolve(string host)
     {
+        string direct = EmbeddedAddress(host);
+        if (direct != null) return new string[] { direct };
         CacheEntry e;
         lock (Cache)
         {

@@ -317,6 +317,7 @@ class Socks5Server(
 
             if (remote == null || firstReply == null) {
                 if (blocked.isEmpty()) EmyLog.addOnce("down$host", 30, "[!] $svc: $host sunucusuna ulaşılamıyor.")
+                else if (mode != "auto") EmyLog.addOnce("blk$host", 30, "[!] $svc: $host engeli aşılamadı. Yöntem elle $mode seçili, Ayarlar'dan Otomatik'e dön.")
                 else EmyLog.addOnce("blk$host", 30, "[!] $svc: $host engeli aşılamadı (${blocked.size} yöntem denendi).")
                 cli.close()
                 return

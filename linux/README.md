@@ -6,14 +6,17 @@ Windows sürümündeki aynı sıfır-bağımlılıklı mantıkla çalışır: ya
 
 ```bash
 cd linux
-chmod +x emydpi.sh emydpi.py
-sudo ./emydpi.sh install
+sudo bash emydpi.sh install
 ```
+
+Dağıtıma göre hazırlık, kontrol ve sorun giderme adımları: [Kurulum rehberi → Linux](../docs/KURULUM.md#linux)
 
 Kurulum şunları yapar:
 1. `/opt/emydpi/emydpi.py` dosyasına kopyalar.
 2. `/etc/hosts` içine yalnızca **Discord, Roblox ve Wattpad** alan adlarını ekler (Fedora SELinux `net_conf_t` etiketini koruyarak yerinde yazar).
 3. `emydpi.service` (`systemd`) servisini etkinleştirir ve `127.0.0.1:443` üzerinde başlatır.
+
+Kurulum, 443 portunu başka bir program kullanıyorsa adını yazıp durur. Servis başladıktan sonra portu gerçekten dinlediğini de kontrol eder.
 
 ## Komutlar
 

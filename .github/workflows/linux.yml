@@ -1,0 +1,83 @@
+name: Linux install test
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'linux/**'
+      - '.github/workflows/linux.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Kaynak dosyaları temiz bir Linux'a kurar, bağlantıyı dener ve kaldırır.
+  install:
+    name: Install and remove
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-22.04, ubuntu-24.04 ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Syntax
+        run: |
+          bash -n linux/emydpi.sh
+          python3 -m py_compile linux/emydpi.py
+          python3 linux/emydpi.py --help > /dev/null
+
+      - name: A busy port 443 is reported and nothing is installed
+        run: |
+          sudo python3 -m http.server 443 --bind 127.0.0.1 > /dev/null 2>&1 &
+          sleep 2
+          set +e
+          out=$(sudo bash linux/emydpi.sh install)
+          code=$?
+          set -e
+          echo "$out"
+          [ "$code" -eq 4 ]
+          echo "$out" | grep -q 'python3 (PID'
+          ! grep -q EMYDPI /etc/hosts
+          sudo pkill -f 'http.server 443'
+          sleep 1
+          echo 'PASS busy port'
+
+      - name: Install, then install again over it
+        run: |
+          for round in first second; do
+            sudo bash linux/emydpi.sh install
+            systemctl is-active emydpi.service
+            systemctl is-enabled emydpi.service
+            grep -q EMYDPI /etc/hosts
+            for url in https://discord.com/api/v10/gateway https://www.roblox.com/; do
+              result=$(curl -s -o /dev/null -w '%{http_code} %{remote_ip}' --max-time 25 "$url")
+              echo "$url $result"
+              case "$result" in
+                000*) exit 1 ;;
+                *' 127.0.0.1') ;;
+                *) exit 1 ;;
+              esac
+            done
+            echo "PASS $round install"
+          done
+
+      - name: Status and connection test
+        run: |
+          bash linux/emydpi.sh status
+          bash linux/emydpi.sh test
+
+      - name: Remove
+        run: |
+          sudo bash linux/emydpi.sh uninstall
+          ! systemctl is-active emydpi.service
+          ! grep -q EMYDPI /etc/hosts
+          [ ! -e /etc/systemd/system/emydpi.service ]
+          echo 'PASS removed'

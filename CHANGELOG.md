@@ -1,5 +1,26 @@
 # Değişiklik Günlüğü
 
+## [2.7.0] - 2026-12-27
+
+Windows:
+
+- **443 portu doluysa** panel artık portu tutan programı ve bağlı olduğu Windows hizmetini adıyla gösterir, **Durdur ve kur** ile onu kapatmayı teklif eder. Onay vermeden hiçbir programa dokunulmaz. Windows'un ortak işlemleri kapatılmaz.
+- **Panel daha hızlı açılır.** Durum sorgusu denediğimiz bilgisayarda 10 saniyeden yaklaşık 2 saniyeye indi.
+- **"Hizmet veya tepsi işlemi hâlâ açık" hatası giderildi.** Bildirim alanı simgesi kapanmadığında kurulum ve güncelleme yarıda kalıyordu.
+- Kurulum başarısız olursa nedeni ekranda yazar ve bağlantı raporuna **Kurulum durumu** bölümü olarak eklenir.
+- Hizmet çalışmıyorsa ve 443 portunu başka bir program tutuyorsa panel bunu ana ekranda bildirir.
+
+Windows ve Linux:
+
+- Roblox'un adresi adının içinde yazan sunucu adları (`sin2-128-116-97-3.roblox.com` gibi) DNS beklenmeden çözülür. Bu adlar için görülen "adresi bulunamadı" hataları ve bekleme süresi ortadan kalkar.
+
+Linux:
+
+- Kurulum, 443 portunu başka bir program kullanıyorsa adını yazar ve hiçbir şeyi değiştirmeden durur.
+- systemd çalışmayan sistemlerde anlaşılır bir mesaj verir.
+- Servis başladıktan sonra portu dinlediği kontrol edilir, dinlemiyorsa bakılacak komut yazılır.
+- Kurulum rehberi dağıtım dağıtım, adım adım yeniden yazıldı.
+
 ## [Android 3.0.0] - 2026-12-25
 
 Android sürümü betadan çıktı.

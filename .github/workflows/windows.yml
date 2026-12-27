@@ -36,6 +36,24 @@ jobs:
           if ($exe.Count) { throw "Executable found: $exe" }
           'PASS no executables'
 
+      - name: A busy port 443 is reported, and cleared only on request
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Check($ok, $text) { if (-not $ok) { throw "FAIL $text" }; "PASS $text" }
+          $blocker = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command',
+            '$l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Any, 443); $l.Start(); Start-Sleep 600'
+          Start-Sleep 4
+          $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File .\emydpi.ps1 -Action install -NoPrompt) -join "`n"
+          $code = $LASTEXITCODE
+          $out
+          Check ($code -eq 4 -and $out -match "powershell \(PID $($blocker.Id)\)") 'busy port is named'
+          Check ([bool](Get-Process -Id $blocker.Id -ErrorAction SilentlyContinue)) 'program is left alone without consent'
+          Check (-not (Get-Service EMYDPIProxy -ErrorAction SilentlyContinue)) 'nothing installed while the port is busy'
+          & powershell -NoProfile -ExecutionPolicy Bypass -File .\emydpi.ps1 -Action install -NoPrompt -FreePort
+          Check ($LASTEXITCODE -eq 0) 'install after clearing the port'
+          Check (-not (Get-Process -Id $blocker.Id -ErrorAction SilentlyContinue)) 'program was closed on request'
+
       - name: Install, then install again over it
         shell: powershell
         run: |

@@ -45,6 +45,9 @@ function Wait-ProxyExecutableStopped {
         $running = @(Get-CimInstance Win32_Process -Filter "Name='emy-service.exe'" -ErrorAction SilentlyContinue |
             Where-Object { [string]$_.ExecutablePath -ieq $ServiceExe })
         if (-not $running.Count) { return $true }
+        # Tepsi simgesi görev dışında açılmışsa görevi durdurmak onu kapatmaz. İki saniye bekledikten sonra
+        # yalnızca kendi kurulum klasörümüzdeki işlemi kapat.
+        if ($i -ge 8) { foreach ($p in $running) { try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop } catch { } } }
         Start-Sleep -Milliseconds 250
     }
     return $false
