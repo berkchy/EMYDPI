@@ -3,7 +3,7 @@
 param([switch]$NoElevate)
 
 $ErrorActionPreference = 'Stop'
-$Version = '2.7.1'
+$Version = '2.7.2'
 $Dir     = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Main    = Join-Path $Dir 'emydpi.ps1'
 $ServiceDir = Join-Path $env:ProgramFiles 'EMYDPI'
@@ -861,6 +861,9 @@ function Show-Status($s) {
     } elseif ($s.portbusy) {
         $ui.ProblemText.Text = "443 portunu $($s.portbusy) kullanıyor, EMYDPI bu yüzden çalışamıyor. $(if (Is-Installed) { 'Onar' } else { 'Kur' })'a basınca kapatmayı seçebilirsin."
         $ui.ProblemBox.Visibility = 'Visible'
+    } elseif ((Is-Installed) -and $s.hostsstale) {
+        $ui.ProblemText.Text = "Windows hosts dosyasında eski kayıtlar kaldı. Şu adresler açılmayabilir: $($s.hostsstale). Önce Onar'a bas. Uyarı kalırsa antivirüsünün raporlarına bak, hosts engeli varsa EMYDPI'ye izin verip Onar'a yeniden bas."
+        $ui.ProblemBox.Visibility = 'Visible'
     } else { $ui.ProblemBox.Visibility = 'Collapsed' }
 
     if ($script:firstStatus) {
@@ -1063,10 +1066,10 @@ $AfterAction = {
         2 { Show-Dialog 'hosts dosyasına yazılamadı' "Windows Güvenliği koruma geçmişini ve dosya izinlerini kontrol et.`n`nPaketi resmî sürümün SHA-256 değeriyle doğrula. Yönetilen bir bilgisayarsa yöneticine danış." @($close, $retry) }
         3 { Show-Dialog 'Bu bilgisayarda çalışmaz' (($all -split "`n" | Where-Object { $_ -match '^\[!\]' }) -replace '^\[!\]\s*', '' -join "`n") }
         4 { $who = [regex]::Match($all, 'kullanıyor: (.+)').Groups[1].Value.Trim()
-            $text = "EMYDPI yalnızca 443 portunda çalışabilir ve bu portu şu an başka bir program kullanıyor:`n$who`n`n"
+            $text = "EMYDPI'nin 443 portunu bu programdan önce açması gerekiyor. Port şu an onda:`n$who`n`n"
             if ($all -match 'senin için kapatabilir') {
-                $text += $(if ($who -match 'hizmet:') { 'İstersen EMYDPI bu hizmeti durdurur ve Windows açılışında kendiliğinden başlamasını kapatır. Hizmet silinmez, gerektiğinde Hizmetler ekranından yeniden başlatabilirsin.' }
-                           else { 'İstersen EMYDPI bu programı kapatır. Program yeniden açılırsa portu tekrar alır. İkisini birlikte kullanacaksan o programın portunu değiştir.' })
+                $text += $(if ($who -match 'hizmet:') { 'İstersen EMYDPI bu hizmeti durdurur ve Windows açılışında kendiliğinden başlamasını kapatır. Hizmet silinmez. Kurulum bitince Hizmetler ekranından yeniden başlatabilirsin, çoğu program EMYDPI ile birlikte çalışır.' }
+                           else { 'İstersen EMYDPI bu programı kapatır. Kurulum bitince programı yeniden açabilirsin, çoğu program EMYDPI ile birlikte çalışır.' })
                 Show-Dialog '443 portu dolu' $text @(@{ T = 'Vazgeç'; S = 'Btn' }, @{ T = 'Durdur ve kur'; S = 'Primary'; A = {
                     if ($script:installFlag -notmatch 'FreePort') { $script:installFlag += ' -FreePort' }
                     Start-Install } })

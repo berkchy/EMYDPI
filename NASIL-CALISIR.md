@@ -131,10 +131,10 @@ Paketi bölebilmek için bağlantının bir şekilde bizim elimizden geçmesi ge
 |---|---|---|
 | Ağ sürücüsü (WinDivert) ile tüm trafiği yakalamak | GoodbyeDPI, zapret | Sürücü kurulur, sistemin **tüm** trafiği incelenir |
 | Uygulamaya DLL enjekte edip proxy'ye zorlamak | DPIscord | Uygulama dosyalarına müdahale edilir, sadece tek uygulama |
-| **hosts ile sadece hedef adları yerel proxy'ye yönlendirmek** | **EMYDPI** | 443 portu boş olmalı |
+| **hosts ile sadece hedef adları yerel proxy'ye yönlendirmek** | **EMYDPI** | 443 portunu önce EMYDPI açmalı |
 
-EMYDPI üçüncü yolu seçer: Windows'un kendi `hosts` dosyası, **sadece** listedeki alan adlarını `127.0.0.1`'e
-(bilgisayarın kendisine) yönlendirir. Böylece Discord, Roblox, tarayıcı ve güncelleyiciler gibi o adlara giden
+EMYDPI üçüncü yolu seçer: Windows'un kendi `hosts` dosyası, **sadece** listedeki alan adlarını `127.53.53.55`'e
+(bilgisayarın içinde EMYDPI'ye ait bir adrese) yönlendirir. Böylece Discord, Roblox, tarayıcı ve güncelleyiciler gibi o adlara giden
 **her program** otomatik olarak proxy'den geçer, başka hiçbir trafik geçmez.
 
 ## 3. Bir bağlantının yolculuğu
@@ -143,8 +143,8 @@ Discord açılıp `gateway.discord.gg` adresine bağlanmak istediğinde:
 
 ```
 1. Discord       "gateway.discord.gg nerede?"
-2. Windows       hosts dosyasına bakar → 127.0.0.1
-3. Discord       127.0.0.1:443'e bağlanır, ClientHello gönderir
+2. Windows       hosts dosyasına bakar → 127.53.53.55
+3. Discord       127.53.53.55:443'e bağlanır, ClientHello gönderir
 4. EMYDPI proxy  ClientHello'yu okur, SNI = "gateway.discord.gg"
 5. EMYDPI proxy  Gerçek IP'yi sorar → https://1.1.1.1/dns-query (şifreli DNS)
                  → 162.159.130.234  (DNS kaydının süresi kadar önbellekte tutulur)
@@ -172,7 +172,7 @@ Proxy logunda (arayüzde **Günlük** sayfasında) bu şöyle görünür:
 `Kur / Onar` sırasıyla şunları yapar:
 
 0. **Ön kontroller:** Windows sürümü (10 1809+ / 11), PowerShell kısıtlaması, çakışan DPI programları
-   (GoodbyeDPI, zapret vb.) ve 443 portunun boş olup olmadığı kontrol edilir. Sorun varsa Türkçe açıklamayla durur.
+   (GoodbyeDPI, zapret vb.) ve 443 portunun kullanılabilir olup olmadığı kontrol edilir. Sorun varsa Türkçe açıklamayla durur.
 1. **Windows hizmeti:** Ürün dosyaları `C:\Program Files\EMYDPI` klasörüne kurulur.
    Proxy, otomatik başlayan `EMYDPIProxy` hizmeti olarak `LocalService` hesabıyla çalışır.
    Hizmet başlatılamazsa önceki kurulum geri yüklenmeye çalışılır.
@@ -180,8 +180,8 @@ Proxy logunda (arayüzde **Günlük** sayfasında) bu şöyle görünür:
    ```
    # >>> EMYDPI BASLANGIC (otomatik - elle duzenlemeyin)
    # Servisler: Discord,Roblox
-   127.0.0.1	discord.com
-   127.0.0.1	gateway.discord.gg
+   127.53.53.55	discord.com
+   127.53.53.55	gateway.discord.gg
    ...
    # <<< EMYDPI BITIS
    ```
@@ -198,7 +198,7 @@ Hizmetin ve yönlendirmelerin kurulumu yönetici izni gerektirir. Proxy, yöneti
 ## 5. Bilgisayar açıldığında ne oluyor?
 
 1. Windows, `EMYDPIProxy` hizmetini otomatik başlatır. Hizmet oturum açılmadan da çalışabilir.
-2. Proxy `127.0.0.1:443` üzerinde, yerel DNS ise `127.53.53.53:53` üzerinde dinler.
+2. Proxy `127.53.53.55:443` ve `127.53.53.54:443` üzerinde, yerel DNS ise `127.53.53.53:53` üzerinde dinler.
 3. Oturum açıldığında görev zamanlayıcı tepsi simgesini başlatır. Simgeye çift tıklamak arayüzü açar.
 
 Windows simgeyi gizli simgeler menüsüne alabilir. Arayüzü veya simgeyi kapatmak hizmeti durdurmaz.
@@ -216,7 +216,7 @@ Görev Yöneticisi → Ayrıntılar ekranında **Komut satırı** sütunuyla `--
 
 **Yapar:**
 
-- `hosts` dosyasına sadece listedeki alan adları için `127.0.0.1` satırları ve Windows DNS istemcisine sadece bu servisler için NRPT kuralı (`127.53.53.53`) ekler.
+- `hosts` dosyasına sadece listedeki alan adları için `127.53.53.55` ve `127.53.53.54` satırları ve Windows DNS istemcisine sadece bu servisler için NRPT kuralı (`127.53.53.53`) ekler.
 - Discord seçiliyse güncelleme adresini Discord'un `settings.json` ve `launcher_settings.toml` ayar dosyalarına yazar.
 - Gerçek IP adreslerini öğrenmek için Cloudflare, Google, AdGuard üzerinden DoH veya Quad9 üzerinden UDP sunucularına sorgu gönderir.
   Sorguda sadece alan adı bulunur (ör. `discord.com`).

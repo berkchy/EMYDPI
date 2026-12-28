@@ -1,7 +1,7 @@
 // EMYDPI yerel SNI proxy
 // https://github.com/yigitislamoglu/EMYDPI  (MIT)
 //
-// Seçilen servislerin alan adları 127.0.0.1'e yönlendirilir. Bu proxy 127.0.0.1:443'te dinler, gelen TLS
+// Seçilen servislerin alan adları 127.53.53.55'e yönlendirilir. Bu proxy 127.53.53.55:443'te dinler, gelen TLS
 // ClientHello'dan alan adını (SNI) okur, gerçek IP'yi şifreli DNS (DoH, önce Cloudflare) ile bulur ve
 // ClientHello'yu operatörün DPI cihazının alan adını okuyamayacağı şekilde gönderir.
 // TLS çözülmez; şifreli trafik olduğu gibi aktarılır.
@@ -29,7 +29,7 @@ using System.Threading.Tasks;
 
 public static class EmyProxy
 {
-    public const string Version = "2.7.1";
+    public const string Version = "2.7.2";
     public static int UpdateBridgePort = 44380;
 
     static readonly object LogLock = new object();
@@ -160,6 +160,11 @@ public static class EmyProxy
     static volatile TcpListener RunningUpdateBridge;
     static volatile Socket RunningDns;
     static volatile TcpListener RunningSites;
+    static volatile TcpListener RunningLegacy;
+
+    // EMYDPI'nin kendi yerel adresi. 127.0.0.1 kullanılmadığı için 443'te çalışan yerel web sunucularıyla
+    // (Apache gibi) yan yana durabilir. emydpi.ps1 içindeki $MainIp ile aynı olmalı.
+    public const string MainIp = "127.53.53.55";
 
     // Bu siteler Roblox'un ana sunucusunda değil, ayrı sunucularda durur. www ile aynı yerel adreste olurlarsa tarayıcı,
     // *.roblox.com sertifikasına bakıp tek bağlantıyı paylaşır ve sayfayı yanlış sunucudan ister (404). Bu yüzden
@@ -169,7 +174,7 @@ public static class EmyProxy
         "create.roblox.com", "devforum.roblox.com", "events.roblox.com", "blog.roblox.com", "corp.roblox.com",
         "talent.roblox.com", "about.roblox.com", "careers.roblox.com", "en.help.roblox.com", "support.wattpad.com"
     };
-    static string LocalAddressOf(string host) { return SiteHosts.Contains(host) ? SiteIp : "127.0.0.1"; }
+    static string LocalAddressOf(string host) { return SiteHosts.Contains(host) ? SiteIp : MainIp; }
 
     // Son başarılı bağlantı. Tek bir sunucu cevap vermediğinde bunu internet kesintisinden ayırır.
     static long lastSuccess;
@@ -185,6 +190,7 @@ public static class EmyProxy
         try { if (RunningUpdateBridge != null) RunningUpdateBridge.Stop(); } catch { }
         try { if (RunningDns != null) RunningDns.Close(); } catch { }
         try { if (RunningSites != null) RunningSites.Stop(); } catch { }
+        try { if (RunningLegacy != null) RunningLegacy.Stop(); } catch { }
     }
 
     public static void Run(int port, string mode, string logPath, string dnsIp)
@@ -196,11 +202,11 @@ public static class EmyProxy
     {
         Stopping = false;
         Init(mode, logPath);
-        TcpListener listener = new TcpListener(IPAddress.Loopback, port);
+        TcpListener listener = new TcpListener(IPAddress.Parse(MainIp), port);
         try { listener.Start(256); }
         catch (Exception e)
         {
-            LogOnce("listen", 60, "[!] 127.0.0.1:" + port + " açılamadı, başka bir program kullanıyor olabilir: " + e.Message);
+            LogOnce("listen", 60, "[!] " + MainIp + ":" + port + " açılamadı, başka bir program kullanıyor olabilir: " + e.Message);
             throw;
         }
         RunningListener = listener;
@@ -215,7 +221,7 @@ public static class EmyProxy
             // 53 portunu başka bir program tutuyorsa (internet paylaşımı gibi) bağlantı hosts kayıtlarıyla sürer.
             // Port boşalınca yerel DNS kendiliğinden açılır.
             if (!string.IsNullOrEmpty(dnsIp) && !StartDns(dnsIp)) RetryDns(dnsIp, listener);
-            if (port > 0) StartSites(port);
+            if (port > 0) { StartSites(port); WatchLegacy(port, listener); }
             if (UpdateBridgePort > 0 && (SelectedServices == null || Array.IndexOf(SelectedServices, "Discord") >= 0))
                 StartUpdateBridge(UpdateBridgePort);
             if (mode == "auto") ThreadPool.QueueUserWorkItem(delegate { Tune(false); });
@@ -239,6 +245,7 @@ public static class EmyProxy
             Stop();
             RunningListener = null;
             RunningSites = null;
+            RunningLegacy = null;
             RunningUpdateBridge = null;
             RunningDns = null;
             NetworkChange.NetworkAddressChanged -= addressChanged;
@@ -256,13 +263,19 @@ public static class EmyProxy
             return;
         }
         RunningSites = sites;
+        AcceptOn(sites);
+    }
+
+    // Dinleyici durdurulana kadar bağlantıları alır.
+    static void AcceptOn(TcpListener extra)
+    {
         Thread accept = new Thread(delegate ()
         {
-            while (!Stopping && RunningSites == sites)
+            while (!Stopping && (RunningSites == extra || RunningLegacy == extra))
             {
                 try
                 {
-                    TcpClient c = sites.AcceptTcpClient();
+                    TcpClient c = extra.AcceptTcpClient();
                     Thread t = new Thread(Handle, 256 * 1024);
                     t.IsBackground = true;
                     t.Start(c);
@@ -272,6 +285,64 @@ public static class EmyProxy
         });
         accept.IsBackground = true;
         accept.Start();
+    }
+
+    // 2.7.1 ve öncesi hosts'a 127.0.0.1 yazıyordu. Antivirüs yüzünden bu kayıtlar değiştirilemediyse orada da dinle.
+    // Kayıtlar yoksa 127.0.0.1 diğer programlara bırakılır.
+    static string HostsFile = Path.Combine(Environment.SystemDirectory, "drivers\\etc\\hosts");
+    static bool HasLegacyHosts()
+    {
+        bool inside = false;
+        foreach (string line in File.ReadAllLines(HostsFile))
+        {
+            string l = line.Trim();
+            if (l.StartsWith("# >>> EMYDPI")) inside = true;
+            else if (l.StartsWith("# <<< EMYDPI")) inside = false;
+            else if (inside && (l.StartsWith("127.0.0.1\t") || l.StartsWith("127.0.0.1 "))) return true;
+        }
+        return false;
+    }
+    static void CheckLegacy(int port)
+    {
+        bool need;
+        try { need = HasLegacyHosts(); } catch { return; }
+        TcpListener current = RunningLegacy;
+        if (need && current == null)
+        {
+            TcpListener legacy = new TcpListener(IPAddress.Loopback, port);
+            try { legacy.Start(256); }
+            catch (Exception e)
+            {
+                LogOnce("legacy", 3600, "[!] hosts dosyasında eski kayıtlar var ama 127.0.0.1:" + port + " kullanılamıyor: " + e.Message);
+                return;
+            }
+            RunningLegacy = legacy;
+            if (Stopping) { legacy.Stop(); return; }
+            AcceptOn(legacy);
+        }
+        else if (!need && current != null)
+        {
+            RunningLegacy = null;
+            try { current.Stop(); } catch { }
+        }
+    }
+    static void WatchLegacy(int port, TcpListener owner)
+    {
+        CheckLegacy(port);
+        Thread t = new Thread(delegate ()
+        {
+            while (true)
+            {
+                for (int i = 0; i < 25; i++)
+                {
+                    Thread.Sleep(200);
+                    if (Stopping || RunningListener != owner) return;
+                }
+                CheckLegacy(port);
+            }
+        });
+        t.IsBackground = true;
+        t.Start();
     }
 
     static void RetryDns(string dnsIp, TcpListener owner)
@@ -2247,14 +2318,14 @@ public static class EmyProxy
             if ((ProbeProtocols & protocol) == 0) continue;
             string label = protocol == SslProtocols.Tls12 ? "TLS 1.2" : "TLS 1.3";
             int direct = ProbeWithProtocol(host, ips[0], Strategies[Learned], protocol);
-            int local = ProbeWithProtocol(host, "127.0.0.1", "plain", protocol);
+            int local = ProbeWithProtocol(host, MainIp, "plain", protocol);
             rows.Add(label + " HEAD · doğrudan test (" + Strategies[Learned] + ", adres 1): " + ResultText(direct)
                 + " · yerel proxy: " + ResultText(local));
         }
         if (!SupportsTls13)
         {
             int direct13 = ProbeTls13(host, ips[0], Strategies[Learned]);
-            int local13 = ProbeTls13(host, "127.0.0.1", "plain");
+            int local13 = ProbeTls13(host, MainIp, "plain");
             rows.Add("TLS 1.3 HEAD · doğrudan test (" + Strategies[Learned] + ", adres 1): "
                 + ResultText(direct13) + " · yerel proxy: " + ResultText(local13));
         }

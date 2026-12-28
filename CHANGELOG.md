@@ -1,5 +1,15 @@
 # Değişiklik Günlüğü
 
+## [2.7.2] - 2026-12-28
+
+Windows:
+
+- **EMYDPI artık Apache gibi yerel web sunucularıyla aynı anda çalışabilir.** Kendi yerel adresini (`127.53.53.55`) kullanır, `https://localhost` senin sunucunda kalır, port değiştirmen gerekmez. EMYDPI'nin önce açılması gerekir: kurulumda program açıksa panel onu kapatmayı teklif eder, sonra yeniden açabilirsin. (#42)
+- **Panel, `hosts` dosyasında kalan eski kayıtları artık söyler.** Antivirüs dosyayı koruyorsa güncelleme eski kayıtları değiştiremiyor, create.roblox.com 404 vermeye devam ediyor ve panel yine de "Sorun değil" yazıyordu. Artık açılmayabilecek adresler ve yapman gereken ana ekranda görünür, kayıtlar düzelince uyarı kalkar.
+- `hosts` dosyasına yazılamazsa nedeni ekranda yazar. Kalan eski kayıtlar bağlantı raporunda da görünür.
+
+Linux paketinde yalnızca sürüm numarası değişti.
+
 ## [2.7.1] - 2026-12-28
 
 Windows ve Linux:

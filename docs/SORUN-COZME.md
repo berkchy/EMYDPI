@@ -89,9 +89,9 @@ Panel nedenini ekranda yazar. En sık görülenler:
 | 443 portunu başka bir program kullanıyor | [443 portu dolu](#443-portu-dolu) |
 | Hizmet veya tepsi işlemi hâlâ açık | 2.7.0'da düzeltildi. [Son sürümü](https://github.com/yigitislamoglu/EMYDPI/releases/latest) indirip **Onar**'a bas. |
 | Yeni hizmet başlatılamadı | 2.7.1'de kurulum bir kez daha dener ve nedeni yazar. Güncelleyip **Onar**'a bas, yine olursa ekrandaki nedeni bize gönder |
-| create.roblox.com "404 File Not Found" | 2.7.1'de düzeltildi. Güncelleyip **Onar**'a bas, sonra tarayıcıyı tamamen kapatıp aç |
+| create.roblox.com "404 File Not Found" | Son sürüme güncelleyip **Onar**'a bas, sonra tarayıcıyı tamamen kapatıp aç. Panel eski `hosts` kaydı uyarısı veriyorsa aşağıdaki `hosts` satırına bak. |
 | Windows hizmeti kurulamadı | Mesajın devamında neden yazar. **Bağlantı testi**'ni çalıştırıp raporu bize gönder, neden raporun sonundaki **Kurulum durumu** bölümünde de yer alır. |
-| hosts dosyası değiştirilemedi | Antivirüsün `hosts` korumasının uyarı kaydına bak ve bize bildir. EMYDPI mümkünse DNS kuralıyla devam eder. |
+| hosts dosyasına yazılamadı veya eski kayıtlar kaldı | Antivirüsünün raporlarında `hosts` engeli var mı bak. Varsa EMYDPI'ye izin ver ve **Onar**'a bas. Korumayı tamamen kapatma. Yeni kurulumda EMYDPI mümkünse DNS kuralıyla devam eder. |
 | Bu Windows sürümü desteklenmiyor | Windows'u güncelle. En az Windows 10 1809 gerekir. |
 | PowerShell bu bilgisayarda kısıtlanmış | Okul veya iş bilgisayarı kuralıdır. EMYDPI bu bilgisayarda çalışmaz. |
 
@@ -99,7 +99,9 @@ Sorunu giderdikten sonra EMYDPI panelinde **Kur** veya **Onar**'a bas.
 
 ## 443 portu dolu
 
-EMYDPI bilgisayarının içindeki 443 numaralı kapıyı kullanır ve başka bir kapıda çalışamaz. XAMPP, Apache, IIS, VMware veya yerel bir web sunucusu aynı kapıyı tutuyor olabilir.
+2.7.2'den itibaren EMYDPI kendi yerel adresini kullanır ve Apache gibi yerel web sunucularının çoğuyla aynı anda çalışır. `https://localhost` senin sunucunda kalır. Tek şart, **EMYDPI'nin önce açılmasıdır**. Eski bir sürüm kullanıyorsan önce güncelle.
+
+Bu uyarı, EMYDPI kurulurken veya başlatılırken portu başka bir programın tuttuğunu söyler. O programı kapat, EMYDPI'yi kur veya başlat, sonra programı yeniden aç.
 
 Panel bu programın adını, varsa bağlı olduğu Windows hizmetini yazar ve ne yapacağını sorar:
 
@@ -108,7 +110,7 @@ Panel bu programın adını, varsa bağlı olduğu Windows hizmetini yazar ve ne
 
 EMYDPI senin onayın olmadan hiçbir programı kapatmaz. Windows'un ortak işlemlerine (IIS'in çekirdek tarafı gibi) hiç dokunmaz, o durumda portu kullanan özelliği kendin kapatman gerekir.
 
-O programı EMYDPI ile birlikte kullanman gerekiyorsa programın kendi ayarından portunu değiştir. Örneğin XAMPP'ta Apache'nin SSL portunu 443 yerine 4433 yapabilirsin.
+Program EMYDPI'den sonra da açılmıyorsa portu paylaşmıyordur. O zaman programın kendi ayarından portunu değiştir. Örneğin XAMPP'ta Apache'nin SSL portunu 443 yerine 4433 yapabilirsin. Bilgisayar açılışında kendiliğinden başlayan bir sunucun EMYDPI'den önce açılıyorsa hizmetini **El ile** veya **Otomatik (Gecikmeli Başlatma)** yap.
 
 ## Ping yükseldi
 

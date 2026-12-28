@@ -1,9 +1,9 @@
-﻿# EMYDPI v2.7.1 - Discord, Roblox ve Wattpad için yerel DPI/DNS atlatma
+﻿# EMYDPI v2.7.2 - Discord, Roblox ve Wattpad için yerel DPI/DNS atlatma
 # https://github.com/yigitislamoglu/EMYDPI  (MIT)
-# 1) hosts     : seçilen servislerin alan adları -> 127.0.0.1
+# 1) hosts     : seçilen servislerin alan adları -> 127.53.53.55
 # 2) DNS kuralı: sadece bu servislerin DNS sorguları EMYDPI'ye gelir, cevap şifreli DNS'ten (önce Cloudflare) verilir
 # 3) sistem DNS: yalnızca kullanıcı Ayarlar bölümünden seçerse Cloudflare kullanır
-# 4) proxy     : 127.0.0.1:443'te dinler, ClientHello'yu operatörün okuyamayacağı şekilde gönderir
+# 4) proxy     : 127.53.53.55:443'te dinler, ClientHello'yu operatörün okuyamayacağı şekilde gönderir
 
 param(
     [ValidateSet('install', 'uninstall', 'start', 'stop', 'status', 'statusjson', 'test', 'log', 'clearlog', 'fixdiscord', 'cfdns', 'resetdns')]
@@ -107,9 +107,11 @@ $ServiceDomains = [ordered]@{
 # Ayrı sunucuda duran siteler ikinci yerel adresi kullanır. Aynı adreste olurlarsa tarayıcı www ile tek bağlantıyı
 # paylaşıp yanlış sunucuya gider ve 404 gösterir. Liste emydpi-proxy.cs içindeki SiteHosts ile aynı olmalı.
 $SiteIp = '127.53.53.54'
+# EMYDPI'nin kendi adresi. 127.0.0.1 boş bırakıldığı için yerel web sunucularıyla birlikte çalışır.
+$MainIp = '127.53.53.55'
 $SiteDomains = @('create.roblox.com', 'devforum.roblox.com', 'events.roblox.com', 'blog.roblox.com', 'corp.roblox.com',
                  'talent.roblox.com', 'about.roblox.com', 'careers.roblox.com', 'en.help.roblox.com', 'support.wattpad.com')
-function Get-HostsLine([string]$Domain) { "$(if ($SiteDomains -contains $Domain) { $SiteIp } else { '127.0.0.1' })`t$Domain" }
+function Get-HostsLine([string]$Domain) { "$(if ($SiteDomains -contains $Domain) { $SiteIp } else { $MainIp })`t$Domain" }
 # DNS kuralı: bu adlar ve tüm alt alan adları
 $ServiceZones = @{
     Discord = @('discord.com', 'discord.gg', 'discord.media', 'discord.co', 'discord.new', 'discord.gift',
@@ -136,7 +138,7 @@ function Set-DnsRules([string[]]$svc) {
 function Test-DnsRules([string[]]$svc) {
     $name = 'emydpi-' + (Get-Random -Maximum 999999) + '.' + $ServiceZones[$svc[0]][0]
     for ($i = 0; $i -lt 6; $i++) {
-        try { if (([Net.Dns]::GetHostAddresses($name) | ForEach-Object { "$_" }) -contains '127.0.0.1') { return $true } } catch { }
+        try { if (([Net.Dns]::GetHostAddresses($name) | ForEach-Object { "$_" }) -contains $MainIp) { return $true } } catch { }
         Start-Sleep -Milliseconds 500
         Clear-DnsClientCache -ErrorAction SilentlyContinue
     }
@@ -295,24 +297,59 @@ function Remove-Block([string]$text) {
 }
 
 # Yazabildiyse $true. Antivirüs engellerse $false.
+$script:HostsError = ''
 function Write-Hosts([string]$text) {
+    $script:HostsError = ''
     $backup = "$HostsPath.emydpi.bak"
     try { if ((Test-Path $HostsPath) -and -not (Test-Path $backup)) { Copy-Item $HostsPath $backup -Force } } catch { }
     try { (Get-Item $HostsPath).IsReadOnly = $false } catch { }
     for ($i = 0; $i -lt 3; $i++) {
         try { [IO.File]::WriteAllText($HostsPath, $text, $HostsEnc); return $true }
-        catch [UnauthorizedAccessException] { return $false }
-        catch [IO.IOException] { Start-Sleep -Milliseconds 400 }      # dosya o an kullanımda
+        catch [UnauthorizedAccessException] { $script:HostsError = 'erişim engellendi'; return $false }
+        catch [IO.IOException] { $script:HostsError = 'dosya başka bir program tarafından kullanılıyor'; Start-Sleep -Milliseconds 400 }
     }
     return $false
 }
 
 function Show-HostsBlocked {
-    Bad 'Windows hosts dosyasına yazılamadı.'
+    Bad "Windows hosts dosyasına yazılamadı$(if ($script:HostsError) { ": $($script:HostsError)" })."
     $av = @()
     try { $av = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct |
                   Where-Object { $_.displayName -ne 'Windows Defender' } | ForEach-Object { $_.displayName } | Select-Object -Unique) } catch { }
     if ($av.Count) { Info ('Yüklü güvenlik yazılımları: ' + ($av -join ', ') + '. Koruma geçmişini kontrol et.') }
+}
+
+# hosts kayıtları DNS kuralından önce gelir. Dosya yazılamadıysa eski sürümden kalan ve artık yanlış olan kayıtları bulur.
+function Get-StaleHosts([string[]]$svc) {
+    $expected = @{}
+    foreach ($name in $AllServices) {
+        foreach ($d in $ServiceDomains[$name]) { $expected[$d] = $(if ($svc -contains $name) { ((Get-HostsLine $d) -split "`t")[0] } else { '' }) }
+    }
+    $stale = New-Object System.Collections.Generic.List[string]
+    $legacyOk = $null
+    foreach ($l in ((Read-Hosts) -split "`r?`n")) {
+        $parts = @(($l -split '#')[0].Trim() -split '\s+')
+        if ($parts.Count -lt 2) { continue }
+        foreach ($d in @($parts | Select-Object -Skip 1)) {
+            $d = $d.ToLower()
+            if (-not $expected.ContainsKey($d) -or $parts[0] -eq $expected[$d] -or $stale.Contains($d)) { continue }
+            # Hizmet, eski 127.0.0.1 kayıtları durdukça orada da dinler. Adresi başka program tutuyorsa dinleyemez.
+            if ($parts[0] -eq '127.0.0.1' -and $expected[$d] -eq $MainIp) {
+                if ($null -eq $legacyOk) {
+                    $own = @(Get-ProxyPids)
+                    $legacyOk = -not @(Get-Listeners 443 | Where-Object { @('127.0.0.1', '0.0.0.0', '::') -contains $_.LocalAddress -and $own -notcontains $_.OwningProcess }).Count
+                }
+                if ($legacyOk) { continue }
+            }
+            # Seçilmeyen servisin kaydı yalnızca EMYDPI'ye yönleniyorsa sorundur.
+            if ($expected[$d] -or $parts[0] -like '127.*') { $stale.Add($d) }
+        }
+    }
+    return $stale.ToArray()
+}
+function Get-StaleHostsText([string[]]$stale) {
+    $first = @($stale | Select-Object -First 3) -join ', '
+    if ($stale.Count -gt 3) { "$first ve $($stale.Count - 3) adres daha" } else { $first }
 }
 
 # hosts'ta EMYDPI bloğu dışında aynı alan adları için kayıt (eski araçlardan) varsa EMYDPI'yi ezer
@@ -385,7 +422,8 @@ function Proxy-Ready {
         $ids = @([int]$service.ProcessId)
     } else { $ids = @(Get-ProxyPids) }
     if (-not $ids.Count) { return $false }
-    $listeners = @(Get-Listeners 443 | Where-Object { $_.LocalAddress -eq '127.0.0.1' })
+    # 127.0.0.1: henüz Onar'a basılmamış 2.7.1 ve öncesi
+    $listeners = @(Get-Listeners 443 | Where-Object { @($MainIp, '127.0.0.1') -contains $_.LocalAddress })
     return [bool](@($listeners | Where-Object { $ids -contains [int]$_.OwningProcess }).Count)
 }
 
@@ -792,9 +830,13 @@ function Resolve-Conflicts {
 
 # 443 portunu EMYDPI dışında tutan program. Yoksa $null döner.
 $PortFixHint = 'EMYDPI bunu senin için kapatabilir.'
-function Get-PortBlocker {
+# EMYDPI önce açılırsa 443'ü Apache gibi programlarla paylaşır. Program önce açıldıysa Windows, LocalService hesabının
+# aynı porta yerleşmesine izin vermez. -ForStart: hizmet yeniden başlatılacak, birlikte çalışan programı da bildir.
+function Get-PortBlocker([switch]$ForStart) {
     $own = @(Get-ProxyPids)
-    $busy = @(Get-Listeners 443 | Where-Object { @('127.0.0.1', '0.0.0.0', '::') -contains $_.LocalAddress -and $own -notcontains $_.OwningProcess })
+    $listeners = @(Get-Listeners 443 | Where-Object { @($MainIp, '0.0.0.0', '::') -contains $_.LocalAddress })
+    if (-not $ForStart -and @($listeners | Where-Object { $_.LocalAddress -eq $MainIp -and $own -contains $_.OwningProcess }).Count) { return $null }
+    $busy = @($listeners | Where-Object { $own -notcontains $_.OwningProcess })
     if ($busy.Count -eq 0) { return $null }
     $id = [int]$busy[0].OwningProcess
     $name = [string](Get-Process -Id $id -ErrorAction SilentlyContinue).ProcessName
@@ -821,18 +863,18 @@ function Clear-Port443($blocker) {
         } elseif ($blocker.How -eq 'process') {
             Stop-Process -Id $blocker.Id -Force -ErrorAction Stop
             Ok "$($blocker.Name) kapatıldı."
-            Info 'Bu program yeniden açılırsa 443 portunu tekrar alır. İkisini birlikte kullanacaksan o programın portunu değiştir.'
+            Info 'EMYDPI çalışmaya başladıktan sonra bu programı yeniden açabilirsin.'
         } else { return $false }
     } catch { Bad ("$($blocker.Name) kapatılamadı: " + $_.Exception.Message); return $false }
     for ($i = 0; $i -lt 20; $i++) {
-        if (-not (Get-PortBlocker)) { return $true }
+        if (-not (Get-PortBlocker -ForStart)) { return $true }
         Start-Sleep -Milliseconds 250
     }
     return $false
 }
 
 function Test-Port443 {
-    $blocker = Get-PortBlocker
+    $blocker = Get-PortBlocker -ForStart
     if (-not $blocker) { return $true }
     Bad "443 portunu başka bir program kullanıyor: $($blocker.Label)"
     if ($blocker.How) {
@@ -850,7 +892,7 @@ function Test-Port443 {
     } else {
         Info 'Bu, Windows''un ortak bir işlemi olduğu için EMYDPI kapatmaz. Portu kullanan özelliği (IIS, SSTP VPN sunucusu gibi) kendin kapat, sonra tekrar dene.'
     }
-    Info 'EMYDPI yalnızca 443 portunda çalışabilir. XAMPP/Apache, IIS, VMware ve bazı yerel sunucular bu portu kullanır.'
+    Info 'EMYDPI önce açılmalı. Çalışmaya başladıktan sonra Apache gibi programların çoğunu yeniden açabilirsin, birlikte çalışırlar.'
     return $false
 }
 
@@ -872,6 +914,8 @@ function Show-InstallState {
     else { Info "Windows hizmeti kurulu ancak 443 portunu dinlemiyor (durum: $($service.State))." }
     $blocker = Get-PortBlocker
     if ($blocker) { Info "443 portunu kullanan program: $($blocker.Label)" }
+    $stale = @(if ($service) { Get-StaleHosts (Get-InstalledServices) })
+    if ($stale.Count) { Bad "hosts dosyasında eski kayıtlar var: $(Get-StaleHostsText $stale)" }
     $c = @(Get-Conflicts)
     if ($c.Count) { Info ('Çakışan program: ' + (@($c | ForEach-Object { $_.Name } | Select-Object -Unique) -join ', ')) }
     if (Test-Path -LiteralPath $InstallNote) {
@@ -887,12 +931,13 @@ function Test-DiscordManifest {
         Bad 'EMYDPI proxy çalışmıyor. Durum ekranından Kur veya Başlat seçeneğini kullan.'
         return $false
     }
-    $listener = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 443 -State Listen -ErrorAction SilentlyContinue
+    $listener = Get-NetTCPConnection -LocalAddress $MainIp -LocalPort 443 -State Listen -ErrorAction SilentlyContinue
     if (!$listener -or $proxyIds -notcontains $listener.OwningProcess) {
         Bad 'EMYDPI işlemi açık ancak yerel 443 portunu dinlemiyor. Günlükteki başlangıç hatasını kontrol et.'
         return $false
     }
-    if ([Net.Dns]::GetHostAddresses('updates.discord.com') -notcontains [Net.IPAddress]::Loopback) {
+    # 127.0.0.1: hosts dosyası korunduğu için kalan eski kayıt. Hizmet orada da dinler.
+    if (-not @([Net.Dns]::GetHostAddresses('updates.discord.com') | Where-Object { @($MainIp, '127.0.0.1') -contains "$_" }).Count) {
         Bad 'Discord güncelleme adresi EMYDPI''ye yönlenmiyor. Durum ekranında Discord seçimini kontrol edip Onar seçeneğini kullan.'
         return $false
     }
@@ -1024,7 +1069,11 @@ switch ($Action) {
             Show-HostsBlocked
             # Eski sürümden kalan hosts bloğu farklı servis seçimi içeriyorsa DNS kuralı onu tamamlar
             if (-not $dnsOk) { exit 2 }
-            Ok 'Sorun değil: yönlendirme DNS kuralıyla yapıldı, hosts dosyası gerekmedi.'
+            $stale = @(Get-StaleHosts $svc)
+            if ($stale.Count) {
+                Bad "hosts dosyasında eski kayıtlar kaldı. Şu adresler açılmayabilir: $(Get-StaleHostsText $stale)"
+                Info 'Antivirüsünün raporlarında hosts engeli varsa EMYDPI''ye izin ver, sonra Onar''a bas. Korumayı tamamen kapatma.'
+            } else { Ok 'Sorun değil: yönlendirme DNS kuralıyla yapıldı, hosts dosyası gerekmedi.' }
         }
 
         Step 'Uygulamalar'
@@ -1166,6 +1215,7 @@ switch ($Action) {
         [pscustomobject]@{
             services  = @(Get-InstalledServices)
             hosts     = [bool](Hosts-Active)
+            hostsstale = $(if ($service) { Get-StaleHostsText @(Get-StaleHosts (Get-InstalledServices)) } else { '' })
             dns       = [bool]((Get-DnsRules).Count)
             sysdns    = [bool](SystemDns-IsCloudflare)
             proxy     = $proxyReady
