@@ -11,6 +11,7 @@ import ipaddress
 import os
 import random
 import re
+import select
 import shutil
 import signal
 import socket
@@ -22,7 +23,7 @@ import threading
 import time
 import urllib.request
 
-VERSION = "2.7.0"
+VERSION = "2.7.1"
 STATE_VERSION = "v9:"
 
 BEGIN_MARK = "# >>> EMYDPI BASLANGIC (otomatik - elle duzenlemeyin)"
@@ -56,13 +57,24 @@ SERVICE_DOMAINS = {
             "followings", "publish", "metrics", "lms", "client-telemetry",
             "abtesting", "adconfiguration", "billing", "setup", "create", "devforum", "en.help",
             "voice", "captcha", "usermoderation", "gamepersistence", "share", "talent", "corp", "blog",
-            "pulsar", "silver", "contentstore", "chatmoderation", "groupsmoderation", "textfilter",
+            "about", "careers", "pulsar", "silver", "contentstore", "chatmoderation", "groupsmoderation", "textfilter",
             "gameinternationalization", "engagementpayouts", "economycreatorstats", "midas", "edge", "events",
         ]
     ],
     "Wattpad": ["wattpad.com", "www.wattpad.com", "api.wattpad.com", "img.wattpad.com",
                 "a.wattpad.com", "assets.wattpad.com", "static.wattpad.com", "covers.wattpad.com"],
 }
+
+# Ayrı sunucuda duran siteler ikinci yerel adresi kullanır. Aynı adreste olurlarsa tarayıcı www ile tek bağlantıyı
+# paylaşıp yanlış sunucuya gider ve 404 gösterir.
+SITE_IP = "127.53.53.54"
+SITE_DOMAINS = {f"{s}.roblox.com" for s in
+                ("create", "devforum", "events", "blog", "corp", "talent", "about", "careers", "en.help")}
+
+
+def local_address(domain):
+    return SITE_IP if domain in SITE_DOMAINS else "127.0.0.1"
+
 
 SERVICE_ZONES = {
     "Discord": [
@@ -734,6 +746,17 @@ def run_proxy(port=443, mode="auto", services=("Discord", "Roblox")):
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("127.0.0.1", port))
     srv.listen(128)
+    listeners = [srv]
+    if sys.platform != "darwin":
+        sites = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            sites.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sites.bind((SITE_IP, port))
+            sites.listen(64)
+            listeners.append(sites)
+        except OSError as e:
+            sites.close()
+            log(f"[!] {SITE_IP}:{port} açılamadı, create.roblox.com gibi siteler açılmayabilir: {e}")
     log(f"[+] EMYDPI {VERSION} (Linux) başladı · yöntem: {mode} (son: {STRATEGIES[LEARNED_IDX]})")
 
     stop_ev = threading.Event()
@@ -741,16 +764,22 @@ def run_proxy(port=443, mode="auto", services=("Discord", "Roblox")):
         signal.signal(signal.SIGTERM, lambda *_: stop_ev.set())
         signal.signal(signal.SIGINT, lambda *_: stop_ev.set())
 
-    srv.settimeout(1.0)
+    for item in listeners:
+        item.setblocking(False)
     while not stop_ev.is_set():
         try:
-            cli, _ = srv.accept()
-            threading.Thread(target=handle_client, args=(cli, allowed, mode), daemon=True).start()
-        except socket.timeout:
-            continue
-        except OSError:
+            ready, _, _ = select.select(listeners, [], [], 1.0)
+        except (OSError, ValueError):
             break
-    srv.close()
+        for item in ready:
+            try:
+                cli, _ = item.accept()
+            except OSError:
+                continue
+            cli.setblocking(True)
+            threading.Thread(target=handle_client, args=(cli, allowed, mode), daemon=True).start()
+    for item in listeners:
+        item.close()
     log("[i] EMYDPI durduruldu.")
 
 
@@ -903,7 +932,7 @@ def install(services=("Discord", "Roblox"), mode="auto"):
         os.chmod(dst_py, 0o755)
 
     domains = [d for s in services for d in SERVICE_DOMAINS[s]]
-    block = "\n".join([BEGIN_MARK] + [f"127.0.0.1\t{d}" for d in domains] + [END_MARK])
+    block = "\n".join([BEGIN_MARK] + [f"{local_address(d)}\t{d}" for d in domains] + [END_MARK])
     cur = remove_hosts_block(read_hosts())
     write_hosts_inplace(cur + "\n" + block + "\n")
     print(f"[+] /etc/hosts güncellendi ({', '.join(services)}).")

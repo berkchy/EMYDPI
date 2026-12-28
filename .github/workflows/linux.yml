@@ -66,6 +66,9 @@ jobs:
                 *) exit 1 ;;
               esac
             done
+            result=$(curl -s -o /dev/null -w '%{http_code} %{remote_ip}' --max-time 25 https://create.roblox.com/)
+            echo "create.roblox.com $result"
+            [ "$result" = '200 127.53.53.54' ]
             echo "PASS $round install"
           done
 

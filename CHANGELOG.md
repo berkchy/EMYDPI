@@ -1,5 +1,18 @@
 # Değişiklik Günlüğü
 
+## [2.7.1] - 2026-12-28
+
+Windows ve Linux:
+
+- **create.roblox.com artık tarayıcıda açılır.** Bu sayfa "404 File Not Found" veriyordu. Tarayıcı, Roblox adreslerinin hepsini aynı yerel adreste görünce tek bağlantıyı paylaşıp sayfayı yanlış sunucudan istiyordu. Aynı sorun `devforum`, `events`, `blog`, `corp`, `talent`, `about` ve `careers` adreslerinde de vardı.
+
+Windows:
+
+- **Kurulum "Yeni hizmet başlatılamadı" hatasında bir kez daha dener.** Yine olmazsa Windows'un verdiği neden ekranda ve raporda yazar.
+- 53 numaralı portu başka bir program tutuyorsa (Windows internet paylaşımı gibi) EMYDPI artık yine de başlar. Port boşalınca yerel DNS kendiliğinden açılır.
+- Roblox'un cevap vermeyen tek bir sunucusu için günlükte artık "İnternet kesik olabilir" yazmaz ve bağlantı yöntemi boşuna yeniden ölçülmez.
+- Elle seçilen yöntem hatta geçemezse günlük, Otomatik'e dönmeyi önerir.
+
 ## [2.7.0] - 2026-12-27
 
 Windows:

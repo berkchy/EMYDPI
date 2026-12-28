@@ -1,4 +1,4 @@
-﻿# EMYDPI v2.7.0 - Discord, Roblox ve Wattpad için yerel DPI/DNS atlatma
+﻿# EMYDPI v2.7.1 - Discord, Roblox ve Wattpad için yerel DPI/DNS atlatma
 # https://github.com/yigitislamoglu/EMYDPI  (MIT)
 # 1) hosts     : seçilen servislerin alan adları -> 127.0.0.1
 # 2) DNS kuralı: sadece bu servislerin DNS sorguları EMYDPI'ye gelir, cevap şifreli DNS'ten (önce Cloudflare) verilir
@@ -99,11 +99,17 @@ $ServiceDomains = [ordered]@{
         'followings', 'publish', 'metrics', 'lms', 'client-telemetry',
         'abtesting', 'adconfiguration', 'billing', 'setup', 'create', 'devforum', 'en.help',
         'voice', 'captcha', 'usermoderation', 'gamepersistence', 'share', 'talent', 'corp', 'blog',
-        'pulsar', 'silver', 'contentstore', 'chatmoderation', 'groupsmoderation', 'textfilter',
+        'about', 'careers', 'pulsar', 'silver', 'contentstore', 'chatmoderation', 'groupsmoderation', 'textfilter',
         'gameinternationalization', 'engagementpayouts', 'economycreatorstats', 'midas', 'edge', 'events'
     ) | ForEach-Object { "$_.roblox.com" })
     Wattpad = @('wattpad.com', 'www.wattpad.com', 'api.wattpad.com', 'img.wattpad.com', 'a.wattpad.com', 'assets.wattpad.com', 'static.wattpad.com', 'covers.wattpad.com')
 }
+# Ayrı sunucuda duran siteler ikinci yerel adresi kullanır. Aynı adreste olurlarsa tarayıcı www ile tek bağlantıyı
+# paylaşıp yanlış sunucuya gider ve 404 gösterir. Liste emydpi-proxy.cs içindeki SiteHosts ile aynı olmalı.
+$SiteIp = '127.53.53.54'
+$SiteDomains = @('create.roblox.com', 'devforum.roblox.com', 'events.roblox.com', 'blog.roblox.com', 'corp.roblox.com',
+                 'talent.roblox.com', 'about.roblox.com', 'careers.roblox.com', 'en.help.roblox.com', 'support.wattpad.com')
+function Get-HostsLine([string]$Domain) { "$(if ($SiteDomains -contains $Domain) { $SiteIp } else { '127.0.0.1' })`t$Domain" }
 # DNS kuralı: bu adlar ve tüm alt alan adları
 $ServiceZones = @{
     Discord = @('discord.com', 'discord.gg', 'discord.media', 'discord.co', 'discord.new', 'discord.gift',
@@ -434,20 +440,38 @@ function Wait-ProxyTaskStopped {
     return $false
 }
 
+$script:StartFailure = ''
 function Start-Proxy {
-    try {
-        $service = Get-ProxyService
-        if (-not (Test-ProxyServiceHealth $service)) { Bad 'Windows hizmeti eksik veya hatalı. Kur / Onar seçeneğini kullan.'; return $false }
-        Start-Service -Name $ServiceName -ErrorAction Stop
-    } catch { Bad ("Proxy başlatılamadı: " + $_.Exception.Message); return $false }
-    for ($i = 0; $i -lt 40; $i++) {
-        Start-Sleep -Milliseconds 500
-        if (Proxy-Ready) {
-            Ok 'Windows arka plan hizmeti çalışıyor.'
-            return $true
+    $script:StartFailure = ''
+    if (-not (Test-ProxyServiceHealth (Get-ProxyService))) {
+        $script:StartFailure = 'Windows hizmeti eksik veya hatalı'
+        Bad 'Windows hizmeti eksik veya hatalı. Kur / Onar seçeneğini kullan.'; return $false
+    }
+    # Yeni derlenen program ilk açılışta antivirüs taramasına takılıp gecikebilir. Bir kez daha denenir.
+    for ($attempt = 1; $attempt -le 2; $attempt++) {
+        $wait = 40
+        try { Start-Service -Name $ServiceName -ErrorAction Stop }
+        catch {
+            $parts = @(); $e = $_.Exception
+            while ($e) { $parts += $e.Message.Trim(); $e = $e.InnerException }
+            $script:StartFailure = (@($parts | Select-Object -Unique) -join ' · ') -replace '\s+', ' '
+            $wait = 10
+        }
+        for ($i = 0; $i -lt $wait; $i++) {
+            Start-Sleep -Milliseconds 500
+            if (Proxy-Ready) {
+                Ok 'Windows arka plan hizmeti çalışıyor.'
+                return $true
+            }
+        }
+        if (-not $script:StartFailure) { $script:StartFailure = 'hizmet açıldı ama 443 portunu dinlemedi' }
+        if ($attempt -eq 1) {
+            Info "Hizmet ilk denemede başlamadı ($($script:StartFailure)). Yeniden deneniyor."
+            Stop-Service -Name $ServiceName -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 3
         }
     }
-    Bad 'Proxy başlamadı.'
+    Bad "Proxy başlamadı: $($script:StartFailure)"
     Info 'Windows Güvenliği koruma geçmişini ve 443 portunu kullanan işlemi kontrol et. Paketi resmî sürümün SHA-256 değeriyle doğrula.'
     return $false
 }
@@ -967,12 +991,12 @@ switch ($Action) {
         }
         Save-InstallNote ''
         Step ('Yönlendirme: ' + ($svc -join ' ve '))
-        $lines = @($domains | ForEach-Object { "127.0.0.1`t$_" })
+        $lines = @($domains | ForEach-Object { Get-HostsLine $_ })
         $cur = Read-Hosts
         $outside = Remove-ForeignEntries (Remove-Block $cur) $domains
         $m = [regex]::Match($cur, '(?s)' + [regex]::Escape($Begin) + '(.*?)' + [regex]::Escape($End))
         $curLines = @()
-        if ($m.Success) { $curLines = @($m.Groups[1].Value -split "`r?`n" | Where-Object { $_ -like '127.0.0.1*' }) }
+        if ($m.Success) { $curLines = @($m.Groups[1].Value -split "`r?`n" | Where-Object { $_ -like '127.*' }) }
         $sameSvc = $m.Success -and ([regex]::Match($cur, '# Servisler: ([A-Za-z,]+)').Groups[1].Value -eq ($svc -join ','))
         $hostsOk = $true
         if ($sameSvc -and $outside.Removed -eq 0 -and (($curLines -join "`n") -eq ($lines -join "`n"))) {

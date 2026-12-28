@@ -124,7 +124,7 @@ function Install-ProxyService([string[]]$SelectedServices) {
         Set-Service -Name $ServiceName -StartupType Automatic -ErrorAction Stop
         & sc.exe failure $ServiceName 'reset=' '86400' 'actions=' 'restart/5000/restart/15000/restart/60000' | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'Hizmet kurtarma ayarı yapılamadı.' }
-        if (-not (Start-Proxy)) { throw 'Yeni hizmet başlatılamadı.' }
+        if (-not (Start-Proxy)) { throw ('Yeni hizmet başlatılamadı: ' + $script:StartFailure) }
         if ([IO.Path]::GetFullPath($Dir).TrimEnd('\') -ine [IO.Path]::GetFullPath($ServiceDir).TrimEnd('\')) {
             foreach ($file in $files) { Copy-Item -LiteralPath (Join-Path $Dir $file) -Destination (Join-Path $ServiceDir $file) -Force }
         }

@@ -88,6 +88,8 @@ Panel nedenini ekranda yazar. En sık görülenler:
 | --- | --- |
 | 443 portunu başka bir program kullanıyor | [443 portu dolu](#443-portu-dolu) |
 | Hizmet veya tepsi işlemi hâlâ açık | 2.7.0'da düzeltildi. [Son sürümü](https://github.com/yigitislamoglu/EMYDPI/releases/latest) indirip **Onar**'a bas. |
+| Yeni hizmet başlatılamadı | 2.7.1'de kurulum bir kez daha dener ve nedeni yazar. Güncelleyip **Onar**'a bas, yine olursa ekrandaki nedeni bize gönder |
+| create.roblox.com "404 File Not Found" | 2.7.1'de düzeltildi. Güncelleyip **Onar**'a bas, sonra tarayıcıyı tamamen kapatıp aç |
 | Windows hizmeti kurulamadı | Mesajın devamında neden yazar. **Bağlantı testi**'ni çalıştırıp raporu bize gönder, neden raporun sonundaki **Kurulum durumu** bölümünde de yer alır. |
 | hosts dosyası değiştirilemedi | Antivirüsün `hosts` korumasının uyarı kaydına bak ve bize bildir. EMYDPI mümkünse DNS kuralıyla devam eder. |
 | Bu Windows sürümü desteklenmiyor | Windows'u güncelle. En az Windows 10 1809 gerekir. |

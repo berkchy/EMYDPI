@@ -71,6 +71,8 @@ jobs:
               "$u $r"
               Check ($r -match '127\.0\.0\.1' -and $r -notmatch '^000') 'connected through EMYDPI'
             }
+            $r = & curl.exe -s -o NUL -w '%{http_code} %{remote_ip}' --max-time 25 https://create.roblox.com/
+            Check ($r -eq '200 127.53.53.54') "create.roblox.com uses its own address ($r)"
           }
           $j = & powershell -NoProfile -ExecutionPolicy Bypass -File .\emydpi.ps1 -Action statusjson | ConvertFrom-Json
           $j | Format-List

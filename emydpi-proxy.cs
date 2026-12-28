@@ -29,7 +29,7 @@ using System.Threading.Tasks;
 
 public static class EmyProxy
 {
-    public const string Version = "2.7.0";
+    public const string Version = "2.7.1";
     public static int UpdateBridgePort = 44380;
 
     static readonly object LogLock = new object();
@@ -159,6 +159,24 @@ public static class EmyProxy
     static volatile TcpListener RunningListener;
     static volatile TcpListener RunningUpdateBridge;
     static volatile Socket RunningDns;
+    static volatile TcpListener RunningSites;
+
+    // Bu siteler Roblox'un ana sunucusunda değil, ayrı sunucularda durur. www ile aynı yerel adreste olurlarsa tarayıcı,
+    // *.roblox.com sertifikasına bakıp tek bağlantıyı paylaşır ve sayfayı yanlış sunucudan ister (404). Bu yüzden
+    // ikinci bir yerel adres kullanırlar. Liste emydpi.ps1 içindeki $SiteDomains ile aynı olmalı.
+    public const string SiteIp = "127.53.53.54";
+    static readonly HashSet<string> SiteHosts = new HashSet<string> {
+        "create.roblox.com", "devforum.roblox.com", "events.roblox.com", "blog.roblox.com", "corp.roblox.com",
+        "talent.roblox.com", "about.roblox.com", "careers.roblox.com", "en.help.roblox.com", "support.wattpad.com"
+    };
+    static string LocalAddressOf(string host) { return SiteHosts.Contains(host) ? SiteIp : "127.0.0.1"; }
+
+    // Son başarılı bağlantı. Tek bir sunucu cevap vermediğinde bunu internet kesintisinden ayırır.
+    static long lastSuccess;
+    static bool RecentSuccess(int seconds)
+    {
+        return DateTime.UtcNow.Ticks - Interlocked.Read(ref lastSuccess) < seconds * TimeSpan.TicksPerSecond;
+    }
 
     public static void Stop()
     {
@@ -166,6 +184,7 @@ public static class EmyProxy
         try { if (RunningListener != null) RunningListener.Stop(); } catch { }
         try { if (RunningUpdateBridge != null) RunningUpdateBridge.Stop(); } catch { }
         try { if (RunningDns != null) RunningDns.Close(); } catch { }
+        try { if (RunningSites != null) RunningSites.Stop(); } catch { }
     }
 
     public static void Run(int port, string mode, string logPath, string dnsIp)
@@ -193,8 +212,10 @@ public static class EmyProxy
         Log("[+] EMYDPI " + Version + " başladı · yöntem: " + (mode == "auto" ? "otomatik (son: " + Strategies[Learned] + ")" : mode + " (elle)"));
         try
         {
-            if (!string.IsNullOrEmpty(dnsIp) && !StartDns(dnsIp) && ready != null)
-                throw new InvalidOperationException("Yerel DNS dinleyicisi başlatılamadı.");
+            // 53 portunu başka bir program tutuyorsa (internet paylaşımı gibi) bağlantı hosts kayıtlarıyla sürer.
+            // Port boşalınca yerel DNS kendiliğinden açılır.
+            if (!string.IsNullOrEmpty(dnsIp) && !StartDns(dnsIp)) RetryDns(dnsIp, listener);
+            if (port > 0) StartSites(port);
             if (UpdateBridgePort > 0 && (SelectedServices == null || Array.IndexOf(SelectedServices, "Discord") >= 0))
                 StartUpdateBridge(UpdateBridgePort);
             if (mode == "auto") ThreadPool.QueueUserWorkItem(delegate { Tune(false); });
@@ -217,12 +238,60 @@ public static class EmyProxy
         {
             Stop();
             RunningListener = null;
+            RunningSites = null;
             RunningUpdateBridge = null;
             RunningDns = null;
             NetworkChange.NetworkAddressChanged -= addressChanged;
             NetworkChange.NetworkAvailabilityChanged -= availabilityChanged;
         }
     }
+
+    static void StartSites(int port)
+    {
+        TcpListener sites = new TcpListener(IPAddress.Parse(SiteIp), port);
+        try { sites.Start(64); }
+        catch (Exception e)
+        {
+            Log("[!] " + SiteIp + ":" + port + " açılamadı, create.roblox.com gibi siteler açılmayabilir: " + e.Message);
+            return;
+        }
+        RunningSites = sites;
+        Thread accept = new Thread(delegate ()
+        {
+            while (!Stopping && RunningSites == sites)
+            {
+                try
+                {
+                    TcpClient c = sites.AcceptTcpClient();
+                    Thread t = new Thread(Handle, 256 * 1024);
+                    t.IsBackground = true;
+                    t.Start(c);
+                }
+                catch { if (Stopping) return; Thread.Sleep(200); }
+            }
+        });
+        accept.IsBackground = true;
+        accept.Start();
+    }
+
+    static void RetryDns(string dnsIp, TcpListener owner)
+    {
+        Thread t = new Thread(delegate ()
+        {
+            while (true)
+            {
+                for (int i = 0; i < DnsRetrySeconds * 5; i++)
+                {
+                    Thread.Sleep(200);
+                    if (Stopping || RunningListener != owner) return;
+                }
+                if (StartDns(dnsIp)) { Log("[+] Yerel DNS açıldı."); return; }
+            }
+        });
+        t.IsBackground = true;
+        t.Start();
+    }
+    static int DnsRetrySeconds = 15;
 
     static int netVersion = 0;
     static void OnNetworkChanged()
@@ -645,6 +714,7 @@ public static class EmyProxy
             s.IOControl(unchecked((int)0x9800000C), new byte[] { 0, 0, 0, 0 }, null);   // SIO_UDP_CONNRESET kapalı
             s.Bind(new IPEndPoint(IPAddress.Parse(ip), 53));
             RunningDns = s;
+            if (Stopping) { s.Close(); return true; }
             Thread t = new Thread(delegate ()
             {
                 while (!Stopping)
@@ -670,7 +740,7 @@ public static class EmyProxy
         catch (Exception e)
         {
             try { if (s != null) s.Close(); } catch { }
-            Log("[!] Yerel DNS açılamadı (" + e.Message + ").");
+            LogOnce("dnslisten", 1800, "[!] Yerel DNS açılamadı (" + e.Message + "). Bağlantı hosts kayıtlarıyla sürüyor.");
             return false;
         }
     }
@@ -705,7 +775,7 @@ public static class EmyProxy
                 if (ips == null) { ips = new string[0]; rcode = 2; }
                 else if (ips.Length == 0) rcode = 3;
             }
-            else ips = new string[] { "127.0.0.1" };
+            else ips = new string[] { LocalAddressOf(host) };
         }
         List<byte> a = new List<byte>(qEnd + 16 * ips.Length);
         for (int i = 0; i < qEnd; i++) a.Add(q[i]);
@@ -1973,7 +2043,8 @@ public static class EmyProxy
                 if (k >= order.Count)
                 {
                     if (Mode != "auto") break;
-                    if (!tuned)
+                    // Az önce başka bir sunucuya bağlanıldıysa sorun hatta değil, bu sunucudadır: genel ölçüm yapma.
+                    if (!tuned && !RecentSuccess(60))
                     {
                         tuned = true; Tune(true);
                         if (!order.Contains(Learned) && !IsDeadForHost(host, Learned)) { order.Add(Learned); continue; }
@@ -2024,11 +2095,15 @@ public static class EmyProxy
                         }
                     }
                 }
-                if (blocked.Count == 0) LogOnce("down" + host, 30, "[!] " + svc + ": " + host + " sunucusuna ulaşılamıyor. İnternet kesik olabilir.");
-                else LogOnce("blk" + host, 30, "[!] " + svc + ": " + host + " istemci bağlantısı kurulamadı (" + attempts + " deneme).");
+                if (blocked.Count == 0 && RecentSuccess(120))
+                    LogOnce("down" + host, 600, "[i] " + svc + ": " + host + " cevap vermiyor. Diğer bağlantılar çalışıyor, sorun bu sunucuda.");
+                else if (blocked.Count == 0) LogOnce("down" + host, 30, "[!] " + svc + ": " + host + " sunucusuna ulaşılamıyor. İnternet kesik olabilir.");
+                else LogOnce("blk" + host, 30, "[!] " + svc + ": " + host + " istemci bağlantısı kurulamadı (" + attempts + " deneme)." +
+                    (Mode == "auto" ? "" : " Yöntem elle seçili (" + Mode + "). Ayarlar > Yöntem'den Otomatik'i seç."));
                 client.Close();
                 return;
             }
+            Interlocked.Exchange(ref lastSuccess, DateTime.UtcNow.Ticks);
             if (Mode == "auto")
             {
                 bool switchGlobal;
