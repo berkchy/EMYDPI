@@ -28,6 +28,17 @@ sudo ./emydpi.sh start  # Başlatır
 sudo ./emydpi.sh uninstall  # /etc/hosts ve systemd servisini temizler
 ```
 
+## Başka bir site eklemek
+
+```bash
+sudo ./emydpi.sh sites add ornek.com       # ekler, /etc/hosts'u ve servisi yeniler
+./emydpi.sh sites                          # listeyi gösterir
+sudo ./emydpi.sh sites disable ornek.com   # kapatır (enable ile açılır)
+sudo ./emydpi.sh sites remove ornek.com    # listeden çıkarır
+```
+
+Liste `/opt/emydpi/emydpi-sites.txt` dosyasında durur. `/etc/hosts` joker desteklemediği için yalnızca sitenin kendisi ve `www` adresi yönlendirilir, `cdn.ornek.com` gibi alt adresleri ayrıca eklersin. Yalnızca adına göre engellenen siteler açılır. Adresi (IP) engellenen sitelerde işe yaramaz.
+
 ## Tek servis seçimi
 
 ```bash

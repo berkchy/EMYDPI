@@ -29,7 +29,7 @@ using System.Threading.Tasks;
 
 public static class EmyProxy
 {
-    public const string Version = "2.7.2";
+    public const string Version = "2.8.0";
     public static int UpdateBridgePort = 44380;
 
     static readonly object LogLock = new object();
@@ -78,6 +78,116 @@ public static class EmyProxy
         "discord-attachments-uploads-prd.storage.googleapis.com"   // eski sürüm kurulumlarının hosts kaydı
     };
 
+    // ================= kullanıcının eklediği siteler =================
+    // emydpi-sites.txt: satır başına bir alan adı, "#" ile başlayan satır kapalı sitedir. Dosyayı yalnızca yönetici
+    // yazabilir. Adlar burada yeniden doğrulanır ve hazır servislerin adları kabul edilmez.
+    public const string SitesFileName = "emydpi-sites.txt";
+    public const int MaxCustomSites = 50;
+    static volatile string[] CustomSites = new string[0];
+    static DateTime sitesTime = DateTime.MinValue;
+    static string SitesPath;
+
+    // Kayıt altına alınamayan genel ekler. emydpi.ps1 ($PublicSuffixes) ve linux/emydpi.py (PUBLIC_SUFFIXES) ile aynı olmalı.
+    static readonly HashSet<string> PublicSuffixes = new HashSet<string> {
+        "com.tr", "net.tr", "org.tr", "gov.tr", "edu.tr", "k12.tr", "av.tr", "bel.tr", "gen.tr", "web.tr", "name.tr",
+        "info.tr", "tv.tr", "biz.tr", "pol.tr", "tsk.tr", "dr.tr", "bbs.tr", "tel.tr", "co.uk", "org.uk", "ac.uk",
+        "gov.uk", "com.au", "co.jp", "com.br", "co.in", "com.cn", "co.kr", "com.mx", "co.za", "com.ru"
+    };
+
+    public static bool IsValidSiteName(string s)
+    {
+        if (string.IsNullOrEmpty(s) || s.Length > 253 || PublicSuffixes.Contains(s)) return false;
+        string[] labels = s.Split('.');
+        if (labels.Length < 2) return false;
+        foreach (string l in labels)
+        {
+            if (l.Length == 0 || l.Length > 63 || l[0] == '-' || l[l.Length - 1] == '-') return false;
+            foreach (char c in l) if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) return false;
+        }
+        string tld = labels[labels.Length - 1];
+        if (tld.Length < 2) return false;
+        bool letters = true;
+        foreach (char c in tld) if (c < 'a' || c > 'z') letters = false;
+        if (!letters && !tld.StartsWith("xn--")) return false;           // IP adresi veya sayısal ek
+        foreach (string a in AllowedSuffixes)
+            if (s == a || s.EndsWith("." + a) || a.EndsWith("." + s)) return false;   // hazır servis
+        return true;
+    }
+
+    static void LoadCustomSites()
+    {
+        try
+        {
+            if (SitesPath == null) return;
+            DateTime w = File.Exists(SitesPath) ? File.GetLastWriteTimeUtc(SitesPath) : DateTime.MinValue;
+            if (w == sitesTime) return;
+            sitesTime = w;
+            List<string> list = new List<string>();
+            if (w != DateTime.MinValue)
+                foreach (string line in File.ReadAllLines(SitesPath))
+                {
+                    string s = line.Trim().ToLowerInvariant();
+                    if (s.Length == 0 || s[0] == '#' || !IsValidSiteName(s) || list.Contains(s)) continue;
+                    list.Add(s);
+                    if (list.Count >= MaxCustomSites) break;
+                }
+            string before = string.Join(",", CustomSites), after = string.Join(",", list.ToArray());
+            CustomSites = list.ToArray();
+            if (before != after && LogPath != null)
+                Log(list.Count > 0 ? "[i] Eklediğin siteler: " + string.Join(", ", list.ToArray()) : "[i] Eklediğin site kalmadı.");
+        }
+        catch { }
+    }
+
+    public static void SetCustomSitesForTest(string[] sites) { CustomSites = sites ?? new string[0]; }
+
+    static string CustomSiteOf(string host)
+    {
+        foreach (string s in CustomSites)
+            if (host == s || host.EndsWith("." + s)) return s;
+        return null;
+    }
+
+    // Eklenen sitelerin yerel adresleri: 127.53.53.56 - 127.53.53.79. Sitenin kendisi ve www ilk adresi kullanır,
+    // diğer alt adlar sırayla kalan adresleri alır. Aynı sertifikayı paylaşan alt adlar aynı adreste olursa tarayıcı
+    // tek bağlantıyı paylaşıp yanlış sunucuya gider (create.roblox.com hatası). emydpi.ps1 içindeki $PoolIp ile aynı olmalı.
+    public const int PoolFirst = 56, PoolCount = 24;
+    public static string PoolIp(int slot) { return "127.53.53." + (PoolFirst + slot % PoolCount); }
+    static readonly Dictionary<string, int> PoolSlot = new Dictionary<string, int>();
+    static int poolNext;
+    static readonly List<TcpListener> RunningPool = new List<TcpListener>();
+
+    static void EnsurePool(int port)
+    {
+        bool need = CustomSites.Length > 0;
+        lock (RunningPool)
+        {
+            if (need && RunningPool.Count == 0 && !Stopping)
+            {
+                int failed = 0;
+                for (int i = 0; i < PoolCount; i++)
+                {
+                    TcpListener l = new TcpListener(IPAddress.Parse(PoolIp(i)), port);
+                    try { l.Start(64); RunningPool.Add(l); }
+                    catch { failed++; }
+                }
+                if (failed > 0) LogOnce("pool", 3600, "[!] Eklediğin siteler için " + failed + " yerel adres açılamadı. 443 portunu başka bir program tutuyor olabilir.");
+                foreach (TcpListener l in RunningPool) AcceptOn(l);
+            }
+            else if (!need && RunningPool.Count > 0)
+            {
+                foreach (TcpListener l in RunningPool) try { l.Stop(); } catch { }
+                RunningPool.Clear();
+            }
+        }
+    }
+
+    static bool IsLive(TcpListener l)
+    {
+        if (RunningSites == l || RunningLegacy == l) return true;
+        lock (RunningPool) return RunningPool.Contains(l);
+    }
+
     // ================= log =================
     // [+] başarılı   [i] bilgi   [!] sorun
     public static bool OnlyProblems;
@@ -121,6 +231,7 @@ public static class EmyProxy
 
     static string ServiceOf(string host)
     {
+        if (CustomSiteOf(host) != null) return "Site";
         if (host == "wattpad.com" || host.EndsWith(".wattpad.com")) return "Wattpad";
         return host.EndsWith("blox.com") ? "Roblox" : "Discord";
     }
@@ -146,6 +257,10 @@ public static class EmyProxy
         string dir = Path.GetDirectoryName(logPath);
         StatePath = Path.Combine(dir, "emydpi-strategy.txt");
         DnsPath = Path.Combine(dir, "emydpi-dns.txt");
+        // Kurulu hizmette liste, hizmet hesabının yazamadığı program klasöründe durur.
+        string parent = Path.GetDirectoryName(dir);
+        SitesPath = parent != null && File.Exists(Path.Combine(parent, "service.conf"))
+            ? Path.Combine(parent, SitesFileName) : Path.Combine(dir, SitesFileName);
         // .NET Framework 4.7+ SystemDefault. DNS ve tanı istekleri için işletim sistemi seçer.
         ServicePointManager.SecurityProtocol = (SecurityProtocolType)0;
         ServicePointManager.DefaultConnectionLimit = 32;
@@ -174,7 +289,23 @@ public static class EmyProxy
         "create.roblox.com", "devforum.roblox.com", "events.roblox.com", "blog.roblox.com", "corp.roblox.com",
         "talent.roblox.com", "about.roblox.com", "careers.roblox.com", "en.help.roblox.com", "support.wattpad.com"
     };
-    static string LocalAddressOf(string host) { return SiteHosts.Contains(host) ? SiteIp : MainIp; }
+    static string LocalAddressOf(string host)
+    {
+        string site = CustomSiteOf(host);
+        if (site == null) return SiteHosts.Contains(host) ? SiteIp : MainIp;
+        if (host == site || host == "www." + site) return PoolIp(0);
+        lock (PoolSlot)
+        {
+            int slot;
+            if (!PoolSlot.TryGetValue(host, out slot))
+            {
+                if (PoolSlot.Count > 4000) PoolSlot.Clear();
+                slot = 1 + poolNext++ % (PoolCount - 1);
+                PoolSlot[host] = slot;
+            }
+            return PoolIp(slot);
+        }
+    }
 
     // Son başarılı bağlantı. Tek bir sunucu cevap vermediğinde bunu internet kesintisinden ayırır.
     static long lastSuccess;
@@ -191,6 +322,11 @@ public static class EmyProxy
         try { if (RunningDns != null) RunningDns.Close(); } catch { }
         try { if (RunningSites != null) RunningSites.Stop(); } catch { }
         try { if (RunningLegacy != null) RunningLegacy.Stop(); } catch { }
+        lock (RunningPool)
+        {
+            foreach (TcpListener l in RunningPool) try { l.Stop(); } catch { }
+            RunningPool.Clear();
+        }
     }
 
     public static void Run(int port, string mode, string logPath, string dnsIp)
@@ -221,7 +357,7 @@ public static class EmyProxy
             // 53 portunu başka bir program tutuyorsa (internet paylaşımı gibi) bağlantı hosts kayıtlarıyla sürer.
             // Port boşalınca yerel DNS kendiliğinden açılır.
             if (!string.IsNullOrEmpty(dnsIp) && !StartDns(dnsIp)) RetryDns(dnsIp, listener);
-            if (port > 0) { StartSites(port); WatchLegacy(port, listener); }
+            if (port > 0) { StartSites(port); LoadCustomSites(); EnsurePool(port); WatchLegacy(port, listener); }
             if (UpdateBridgePort > 0 && (SelectedServices == null || Array.IndexOf(SelectedServices, "Discord") >= 0))
                 StartUpdateBridge(UpdateBridgePort);
             if (mode == "auto") ThreadPool.QueueUserWorkItem(delegate { Tune(false); });
@@ -271,7 +407,7 @@ public static class EmyProxy
     {
         Thread accept = new Thread(delegate ()
         {
-            while (!Stopping && (RunningSites == extra || RunningLegacy == extra))
+            while (!Stopping && IsLive(extra))
             {
                 try
                 {
@@ -339,6 +475,8 @@ public static class EmyProxy
                     if (Stopping || RunningListener != owner) return;
                 }
                 CheckLegacy(port);
+                LoadCustomSites();
+                EnsurePool(port);
             }
         });
         t.IsBackground = true;
@@ -437,6 +575,7 @@ public static class EmyProxy
 
     static bool IsAllowed(string host)
     {
+        if (CustomSiteOf(host) != null) return true;
         foreach (string s in AllowedSuffixes)
             if (host == s || host.EndsWith("." + s))
                 return SelectedServices == null || Array.IndexOf(SelectedServices, ServiceOf(host)) >= 0;
@@ -2115,7 +2254,7 @@ public static class EmyProxy
                 {
                     if (Mode != "auto") break;
                     // Az önce başka bir sunucuya bağlanıldıysa sorun hatta değil, bu sunucudadır: genel ölçüm yapma.
-                    if (!tuned && !RecentSuccess(60))
+                    if (!tuned && !RecentSuccess(60) && svc != "Site")
                     {
                         tuned = true; Tune(true);
                         if (!order.Contains(Learned) && !IsDeadForHost(host, Learned)) { order.Add(Learned); continue; }
@@ -2183,7 +2322,7 @@ public static class EmyProxy
                     HostLearned[host] = used;
                     switchGlobal = false;
                     if (updateHost) UpdateAddress[host] = ips[ipIdx % ips.Length];
-                    else
+                    else if (svc != "Site")
                     {
                         FailStreak[used] = 0;
                         foreach (int b in blocked) FailStreak[b]++;
@@ -2304,6 +2443,113 @@ public static class EmyProxy
             return f[f.Length - 1].Trim() + " (AS" + asn + ")";
         }
         catch { return null; }
+    }
+
+    // Kullanıcı bildirimlerinden bilinen durum. Yöntem seçimini etkilemez, yalnızca bilgi verir.
+    public static string OperatorNote(string isp)
+    {
+        if (isp == null) return null;
+        System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(isp, @"AS(\d+)");
+        if (!m.Success) return null;
+        switch (m.Groups[1].Value)
+        {
+            case "9121": return "Operatör notu: Türk Telekom hattında kullanıcılar çalıştığını bildirdi.";
+            case "34984": return "Operatör notu: Superonline hattında denendi, çalışıyor.";
+            case "15924":
+            case "8386": return "Operatör notu: Vodafone Net'te kullanıcılar çalıştığını bildirdi. Discord güncellemede takılırsa güncelleme köprüsünü açık tut.";
+            case "15897": return "Operatör notu: Vodafone mobil hattı için henüz yeterli sonuç yok. Raporunu paylaşırsan yardımcı olur.";
+            case "16135": return "Operatör notu: Turkcell mobil hattında bilinen bir sorun var, henüz çözülemedi. Raporunu paylaşırsan yardımcı olur.";
+        }
+        return null;
+    }
+
+    // Bir sitenin neden açılmadığını ölçer. Son satır "SONUC:<kod>" olur:
+    // open: engelli değil · fixable: adından engelli, açılabilir · dns: operatör DNS'i yanlış adres veriyor, açılabilir
+    // ip: sunucuya ulaşılamıyor · hard: engel aşılamadı · nodns: adres bulunamadı · builtin: hazır servis · invalid
+    public static int CheckSite(string logPath, string site)
+    {
+        Init("auto", logPath);
+        LogPath = null;
+        string host = (site ?? "").Trim().ToLowerInvariant();
+        foreach (string a in AllowedSuffixes)
+            if (host == a || host.EndsWith("." + a))
+            {
+                Out("[i] " + host + " hazır servislerden birine ait. Durum sayfasından o servisi açman yeterli.");
+                Out("SONUC:builtin"); return 0;
+            }
+        if (!IsValidSiteName(host))
+        {
+            Out("[!] Geçerli bir site adı değil. Örnek: ornek.com");
+            Out("SONUC:invalid"); return 2;
+        }
+        Out("# " + host + " denetimi");
+        string[] ips = Lookup(host, 1);      // Resolve değil: o, cevap gelmezse Discord'un adreslerine düşer
+        if ((ips == null || ips.Length == 0) && !host.StartsWith("www."))
+        {
+            string[] alt = Lookup("www." + host, 1);
+            if (alt != null && alt.Length > 0) { ips = alt; host = "www." + host; }
+        }
+        if (ips == null || ips.Length == 0)
+        {
+            Out("[!] Bu adın adresi bulunamadı. Adı yanlış yazmış olabilirsin ya da internet bağlantın yok.");
+            Out("SONUC:nodns"); return 5;
+        }
+        Out("[+] Sitenin adresi bulundu.");
+
+        // Operatörün DNS'i ne diyor? EMYDPI'nin kendi yönlendirmesi (127.x) sayılmaz.
+        bool dnsWrong = false;
+        try
+        {
+            List<string> sys = new List<string>();
+            foreach (IPAddress a in Dns.GetHostAddresses(host))
+                if (a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a)) sys.Add(a.ToString());
+            if (sys.Count > 0 && Array.IndexOf(ips, sys[0]) < 0 && Probe(host, sys[0], "plain") < 0) dnsWrong = true;
+        }
+        catch { dnsWrong = true; }
+
+        int plain = -2;
+        string ip = ips[0];
+        for (int i = 0; i < Math.Min(2, ips.Length) && plain == -2; i++) { ip = ips[i]; plain = Probe(host, ip, "plain"); }
+        if (plain >= 0)
+        {
+            if (dnsWrong)
+            {
+                Out("[i] Operatörünün DNS'i bu site için yanlış adres veriyor ya da hiç cevap vermiyor.");
+                Out("[+] Doğru adresle site açılıyor (" + plain + " ms).");
+                Out("# Sonuç");
+                Out("[+] EMYDPI bu siteyi açabilir. Ekle'ye bas.");
+                Out("SONUC:dns"); return 0;
+            }
+            Out("[+] Site bu hatta engelli görünmüyor (" + plain + " ms).");
+            Out("# Sonuç");
+            Out("[i] Eklemen gerekmiyor. Açılmıyorsa sorun tarayıcıda ya da sitenin kendisinde olabilir.");
+            Out("SONUC:open"); return 0;
+        }
+        if (plain == -2)
+        {
+            Out("[!] Sitenin sunucusuna hiç ulaşılamıyor.");
+            Out("# Sonuç");
+            Out("[!] Site kapalı olabilir ya da adresi (IP) engellenmiş olabilir. EMYDPI bu tür engeli açamaz, eklemek işe yaramaz.");
+            Out("SONUC:ip"); return 6;
+        }
+        Out("[i] Doğrudan bağlantı kesiliyor. Yöntemler deneniyor.");
+        int[] ms = ProbeAll(host, ip, Strategies);
+        int best = PickBest(ms, host, ip);
+        bool tls13 = false;
+        if (best < 0 && !SupportsTls13)
+        {
+            ms = ProbeAllTls13(host, ip, Strategies);
+            best = PickBestTls13(ms, host, ip);
+            tls13 = best >= 0;
+        }
+        Out("# Sonuç");
+        if (best >= 0)
+        {
+            Out("[+] Site adından engellenmiş ve EMYDPI açabiliyor (" + Strategies[best] + (tls13 ? ", TLS 1.3" : "") + " · " + ms[best] + " ms). Ekle'ye bas.");
+            Out("SONUC:fixable"); return 0;
+        }
+        Out("[!] Bağlantı kesiliyor ama hiçbir yöntem geçemedi. Site düzgün cevap vermiyor olabilir ya da engel EMYDPI'nin aşamadığı türden.");
+        Out("SONUC:hard"); return 6;
     }
 
     // Dönüş: 0 sorun yok, 5 internet yok, 6 engel aşılamadı / eksik
@@ -2441,6 +2687,8 @@ public static class EmyProxy
         for (int i = 0; i < n; i++) if (dns[i] >= 0) { GoodResolver = i; break; }
         string isp = dnsOk > 0 ? FindIsp() : null;
         Out("[i] Operatör: " + (isp ?? "öğrenilemedi"));
+        string ispNote = OperatorNote(isp);
+        if (ispNote != null) Out("[i] " + ispNote);
         if (dnsOk > 0 && cfOk == 0) Out("[i] Cloudflare DNS bu hatta kapalı. Sorun değil, yedek DNS kullanılıyor.");
 
         int preferred = -1, failed = 0;

@@ -41,7 +41,7 @@ public sealed class EmyServiceConfig
             int split = line.IndexOf('=');
             if (split <= 0) throw new InvalidDataException("Geçersiz hizmet ayarı.");
             string key = line.Substring(0, split), value = line.Substring(split + 1);
-            if (Array.IndexOf(new string[] { "mode", "services", "dns", "bridge", "tray", "log" }, key) < 0 || values.ContainsKey(key))
+            if (Array.IndexOf(new string[] { "mode", "services", "dns", "bridge", "tray", "log", "startup" }, key) < 0 || values.ContainsKey(key))
                 throw new InvalidDataException("Geçersiz hizmet ayarı.");
             values.Add(key, value);
         }
@@ -52,6 +52,7 @@ public sealed class EmyServiceConfig
             if ((service != "Discord" && service != "Roblox" && service != "Wattpad") || !seen.Add(service))
                 throw new InvalidDataException("Geçersiz servis seçimi.");
         Choice(values, "tray", "on", "on", "off");
+        Choice(values, "startup", "auto", "auto", "manual");
         return new EmyServiceConfig {
             Mode = values["mode"], Services = values["services"],
             Dns = Choice(values, "dns", "auto", "auto", "cloudflare", "google", "adguard", "quad9"),
@@ -139,6 +140,12 @@ public sealed class EmyWindowsService : ServiceBase
         {
             UseUtf8Output();
             return EmyProxy.Diagnose(args[2], args[1]);
+        }
+        // Site denetimi: emydpi.ps1 çıktıyı okur.
+        if (args.Length == 3 && args[0] == "--check-site")
+        {
+            UseUtf8Output();
+            return EmyProxy.CheckSite(args[2], args[1]);
         }
         if (args.Length == 1 && args[0] == "--update-tls")
         {

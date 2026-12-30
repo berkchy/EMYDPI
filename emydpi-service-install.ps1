@@ -6,8 +6,9 @@ function Test-ProxyServiceOwner($service) {
 function Test-ProxyServiceHealth($service) {
     if (-not (Test-ProxyServiceOwner $service)) { return $false }
     $account = ([string]$service.StartName) -replace '\s', ''
+    $modes = if ((Get-ServiceOption 'startup') -eq 'manual') { @('Manual') } else { @('Auto','Automatic') }
     return [bool]($account -ieq 'NTAUTHORITY\LocalService' -and
-        $service.StartMode -in @('Auto','Automatic') -and
+        $service.StartMode -in $modes -and
         (Test-Path -LiteralPath $ServiceExe -PathType Leaf) -and (Test-Path -LiteralPath $ServiceConf -PathType Leaf))
 }
 
@@ -63,7 +64,19 @@ function Register-TrayTask {
     Start-ScheduledTask -TaskName $TrayTask -ErrorAction Stop
 }
 
-$ServiceOptionDefaults = @{ dns = 'auto'; bridge = 'on'; tray = 'on'; log = 'normal' }
+# Betik, yalnızca yöneticinin yazabildiği program klasöründen çalıştırılır.
+function Register-BootTask {
+    $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $script = Join-Path $ServiceDir 'emydpi.ps1'
+    $action = New-ScheduledTaskAction -Execute $ps -WorkingDirectory $ServiceDir `
+        -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`" -Action bootclean"
+    $trigger = New-ScheduledTaskTrigger -AtStartup
+    $principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+    Register-ScheduledTask -TaskName $BootTask -Action $action -Trigger $trigger -Principal $principal `
+        -Settings (New-ProxyTaskSettings) -Description 'EMYDPI açılış temizliği (elle başlatma)' -Force -ErrorAction Stop | Out-Null
+}
+
+$ServiceOptionDefaults = @{ dns = 'auto'; bridge = 'on'; tray = 'on'; log = 'normal'; startup = 'auto' }
 # Kurulu hizmetin ayarı. Eski sürüm dosyalarında satır yoksa varsayılan döner.
 function Get-ServiceOption([string]$Name) {
     if ($ServiceConf -and (Test-Path -LiteralPath $ServiceConf)) {
@@ -77,7 +90,8 @@ function Resolve-ServiceOption([string]$Name, [string]$Given) { if ($Given) { $G
 function Get-ServiceConfigLines([string[]]$SelectedServices) {
     [string[]]@("mode=$Mode", ('services=' + ($SelectedServices -join ',')),
         ('dns=' + (Resolve-ServiceOption 'dns' $Dns)), ('bridge=' + (Resolve-ServiceOption 'bridge' $Bridge)),
-        ('tray=' + (Resolve-ServiceOption 'tray' $Tray)), ('log=' + (Resolve-ServiceOption 'log' $LogLevel)))
+        ('tray=' + (Resolve-ServiceOption 'tray' $Tray)), ('log=' + (Resolve-ServiceOption 'log' $LogLevel)),
+        ('startup=' + (Resolve-ServiceOption 'startup' $Startup)))
 }
 
 function Install-ProxyService([string[]]$SelectedServices) {
@@ -121,7 +135,8 @@ function Install-ProxyService([string[]]$SelectedServices) {
             if ($result.ReturnValue -ne 0) { throw "Hizmet oluşturulamadı ($($result.ReturnValue))." }
             $created = $true
         }
-        Set-Service -Name $ServiceName -StartupType Automatic -ErrorAction Stop
+        $manual = (Get-ServiceOption 'startup') -eq 'manual'
+        Set-Service -Name $ServiceName -StartupType $(if ($manual) { 'Manual' } else { 'Automatic' }) -ErrorAction Stop
         & sc.exe failure $ServiceName 'reset=' '86400' 'actions=' 'restart/5000/restart/15000/restart/60000' | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'Hizmet kurtarma ayarı yapılamadı.' }
         if (-not (Start-Proxy)) { throw ('Yeni hizmet başlatılamadı: ' + $script:StartFailure) }
@@ -156,7 +171,14 @@ function Install-ProxyService([string[]]$SelectedServices) {
     if ((Get-ServiceOption 'tray') -eq 'off') {
         Unregister-ScheduledTask -TaskName $TrayTask -Confirm:$false -ErrorAction SilentlyContinue
     } else { try { Register-TrayTask } catch { Info ('Tepsi simgesi başlatılamadı. Hizmet çalışıyor. Onar ile yeniden dene. ' + $_.Exception.Message) } }
-    Ok 'Windows hizmeti otomatik başlangıç için kuruldu.'
+    # Elle başlatmada önceki oturumdan kalan yönlendirmeleri Windows açılışında kaldıran görev.
+    if ((Get-ServiceOption 'startup') -eq 'manual') {
+        try { Register-BootTask } catch { Info ('Açılış temizliği görevi kurulamadı. Bilgisayarı kapatmadan önce Durdur''a bas. ' + $_.Exception.Message) }
+        Ok 'Windows hizmeti kuruldu. Açılışta kapalı gelir, Başlat ile açılır.'
+    } else {
+        Unregister-ScheduledTask -TaskName $BootTask -Confirm:$false -ErrorAction SilentlyContinue
+        Ok 'Windows hizmeti otomatik başlangıç için kuruldu.'
+    }
 }
 
 function Remove-ProxyService {
@@ -164,6 +186,7 @@ function Remove-ProxyService {
     if ($service -and -not (Test-ProxyServiceOwner $service)) { throw 'Farklı bir hizmet silinmeyecek.' }
     Stop-ScheduledTask -TaskName $TrayTask -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName $TrayTask -Confirm:$false -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $BootTask -Confirm:$false -ErrorAction SilentlyContinue
     if (-not (Wait-ProxyExecutableStopped)) { throw 'Tepsi veya hizmet işlemi hâlâ açık. Kaldırmayı yeniden dene.' }
     if ($service) {
         & sc.exe delete $ServiceName | Out-Null
@@ -171,7 +194,7 @@ function Remove-ProxyService {
     }
     # Kullanıcı günlüklerini ve bilinmeyen dosyaları koru.
     if (-not (Test-Path -LiteralPath $ServiceExe)) { return }
-    foreach ($file in @('emy-service.exe','service.conf','EMYDPI.bat','emydpi.ps1','emydpi-gui.ps1',
+    foreach ($file in @('emy-service.exe','service.conf','emydpi-sites.txt','EMYDPI.bat','emydpi.ps1','emydpi-gui.ps1',
                         'emydpi-proxy.ps1','emydpi-proxy.cs','emydpi-service.cs','emydpi-service-install.ps1','emydpi.ico')) {
         Remove-Item -LiteralPath (Join-Path $ServiceDir $file) -Force -ErrorAction SilentlyContinue
     }

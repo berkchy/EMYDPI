@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lisans-MIT-14161F?style=for-the-badge" alt="MIT lisansı"></a>
 </p>
 
-EMYDPI, Türkiye'de Discord, Roblox ve Wattpad'e bağlanmanı kolaylaştıran ücretsiz ve açık kaynaklı bir araçtır. Uzak bir VPN sunucusu kullanmaz. Bağlantıyı kendi cihazında hazırlar ve doğrudan servise gönderir.
+EMYDPI, Türkiye'de Discord, Roblox ve Wattpad'e bağlanmanı kolaylaştıran ücretsiz ve açık kaynaklı bir araçtır. Windows ve Linux'ta kendi siteni de ekleyebilirsin. Uzak bir VPN sunucusu kullanmaz. Bağlantıyı kendi cihazında hazırlar ve doğrudan servise gönderir.
 
 ## İndir
 
@@ -36,9 +36,23 @@ Adım adım anlatım: **[Kurulum rehberi](docs/KURULUM.md)** · Takıldıysan: *
 
 EMYDPI arka planda çalışır ve bilgisayar açılınca kendiliğinden başlar. Paneli açmak için yine **EMYDPI.bat**'ı kullan.
 
+Kurulumdan sonra panelde yapabileceklerin:
+
+| Ne istiyorsun? | Nerede? |
+| --- | --- |
+| Başka bir siteyi açmak | **Siteler** sayfası: adresi yaz, **Denetle** ile bak, **Ekle**'ye bas |
+| EMYDPI yalnızca istediğimde çalışsın | **Durum → Bilgisayar açılınca → Ben başlatırım**, sonra **Değişikliği uygula** |
+| Wattpad'i açmak ya da bir servisi kapatmak | **Durum** sayfasındaki anahtar, sonra **Değişikliği uygula** |
+| Güncellemek | Yeni zip'i ayrı klasöre çıkar, **EMYDPI.bat**'ı aç, **Güncelle**'ye bas |
+| EMYDPI'nin neyi değiştirdiğini görmek | **Ayarlar → Değişiklikler** |
+| Her şeyi eski hâline getirmek | **Ayarlar → Değişiklikler → Geri al** |
+| Tamamen kaldırmak | **Ayarlar → Bakım → EMYDPI'yi kaldır**, sonra klasörü sil |
+
+<p align="center"><img src="assets/gui-sites.png" alt="EMYDPI panelinin Siteler sayfası: adres kutusu, Denetle ve Ekle düğmeleri, eklenen sitelerin listesi" width="720"></p>
+
 **Pakette `.exe` yok.** İndirdiğin her şey açıp okuyabileceğin metin dosyalarıdır. Arka plan hizmeti, kurulum sırasında bu dosyalardan senin bilgisayarında oluşturulur.
 
-<p align="center"><img src="assets/gui.png" alt="EMYDPI panelinin Durum sayfası, servislere giden bağlantı haritası" width="720"></p>
+<p align="center"><img src="assets/gui.png" alt="EMYDPI panelinin Durum sayfası: ortada büyük güç düğmesi, Discord, Roblox, Wattpad ve Sitelerim kutuları, son olaylar ve açılış seçimi" width="720"></p>
 
 ### Android 10 ve üzeri
 
@@ -74,7 +88,10 @@ Uyarı yanlış da olabilir, eline sahte bir dosya geçmiş de olabilir. **Antiv
 
 ## Neler yapar?
 
-- **Sadece seçtiğin servisler.** Diğer siteler ve uygulamalar EMYDPI'den geçmez.
+- **Sadece seçtiğin servisler ve eklediğin siteler.** Diğer siteler ve uygulamalar EMYDPI'den geçmez.
+- **Kendi siteni ekleyebilirsin.** Eklemeden önce **Denetle**, sitenin neden açılmadığını ve EMYDPI'nin açıp açamayacağını söyler. (Windows ve Linux)
+- **İstersen yalnızca sen başlatınca çalışır.** Kapalıyken internetin hiç kurulmamış gibi davranır. (Windows)
+- **Ne değiştirdiğini gösterir.** Bilgisayarında dokunduğu her şey tek sayfada yazar, tek düğmeyle geri alınır. (Windows)
 - **Yöntemi kendisi bulur.** 19 bağlantı yöntemini hattında dener, çalışanı kaydeder.
 - **Discord uygulamasının güncellemesini de taşır.** Tarayıcıda açılıp uygulamada takılan hatlar için ayrı bir güncelleme köprüsü vardır.
 - **Hesabına dokunmaz.** Mesajlarını ve şifreni okuyamaz, bilgisayarına sertifika kurmaz.
@@ -87,10 +104,12 @@ Uyarı yanlış da olabilir, eline sahte bir dosya geçmiş de olabilir. **Antiv
 | Vodafone'da bağlanmıyor | **Bağlantı testi**'ni çalıştır, sonra **Discord'u onar** · [ayrıntı](docs/SORUN-COZME.md#vodafone) |
 | Tarayıcıda açılmıyor | Tarayıcının **Güvenli DNS** ayarını kapat · [ayrıntı](docs/SORUN-COZME.md#tarayıcıda-açılmıyor) |
 | Antivirüs "Trojan" uyarısı verdi | Antivirüsünü kapatma, dosyayı doğrula · [adımlar](docs/SORUN-COZME.md#antivirüs-uyarısı) |
-| "443 portu dolu" | Mesajda adı yazan programı kapat, **Onar**'a bas · [ayrıntı](docs/SORUN-COZME.md#443-portu-dolu) |
-| GoodbyeDPI, zapret veya SplitWire yüklü | Önce onu kaldır, sonra **Onar**'a bas · [ayrıntı](docs/SORUN-COZME.md#goodbyedpi-zapret-splitwire) |
+| "443 portu dolu" | Uyarının yanındaki **Onar**'a bas, panel programı kapatmayı teklif eder · [ayrıntı](docs/SORUN-COZME.md#443-portu-dolu) |
+| GoodbyeDPI, zapret veya SplitWire yüklü | Uyarının yanındaki **Durdur ve onar**'a bas, kalıcı çözüm o programı kaldırmak · [ayrıntı](docs/SORUN-COZME.md#goodbyedpi-zapret-splitwire) |
+| "hosts dosyasında eski kayıtlar kaldı" | **Onar**'a bas, uyarı kalırsa antivirüsün dosyayı koruyordur · [ayrıntı](docs/SORUN-COZME.md#hosts) |
+| Eklediğim site açılmıyor | **Siteler → Denetle** nedenini söyler · [ayrıntı](docs/SORUN-COZME.md#eklenen-site) |
 
-Çözülmediyse paneldeki **Sorunu bize bildir** düğmesiyle [raporunu gönder](https://github.com/yigitislamoglu/EMYDPI/issues/new/choose).
+Çözülmediyse panelde **Yardım → Soru sor veya sorun bildir**'e bas: test çalışır, rapor hazırlanır ve [bildirme sayfası](https://github.com/yigitislamoglu/EMYDPI/issues/new/choose) açılır.
 
 > [!NOTE]
 > Vodafone Net kullanan iki kişi 2.5.0'dan sonra Discord'un açıldığını bildirdi. Yeni sürümün Vodafone sonuçlarını hâlâ topluyoruz, çalıştıysa da yazman çok işimize yarar.
@@ -107,7 +126,7 @@ Uzak bir sunucudan geçmezsin. Android'de sistemin VPN özelliği kullanılır a
 <details>
 <summary><b>Nasıl güncellerim?</b></summary>
 
-Panel yeni sürüm çıkınca haber verir. Yeni **EMYDPI.zip** dosyasını ayrı bir klasöre çıkar, **EMYDPI.bat**'ı açıp **Onar**'a bas. Ayarların korunur.
+Panel yeni sürüm çıkınca haber verir. Yeni **EMYDPI.zip** dosyasını ayrı bir klasöre çıkar ve oradaki **EMYDPI.bat**'ı aç. Panel eski kurulumu görür, **Güncelle**'ye basman yeterli. Ayarların ve eklediğin siteler korunur. (2.7.2 ve öncesinden geliyorsan da aynı.)
 
 </details>
 
@@ -128,7 +147,21 @@ Hayır, iPhone sürümü yok.
 <details>
 <summary><b>Başka site veya oyun eklenebilir mi?</b></summary>
 
-Şu an Discord, Roblox ve Wattpad destekleniyor. İsteğini [öneri olarak yazabilirsin](https://github.com/yigitislamoglu/EMYDPI/issues/new/choose).
+Windows'ta paneldeki **Siteler** sayfasından, Linux'ta `sudo ./emydpi.sh sites add ornek.com` komutuyla kendi siteni ekleyebilirsin. Yalnızca **adına göre** engellenen siteler açılır. Adresi (IP) engellenen sitelerde ve oyunların kendi bağlantılarında işe yaramaz. Windows'taki **Denetle** düğmesi hangisi olduğunu söyler.
+
+</details>
+
+<details>
+<summary><b>EMYDPI her zaman açık kalmak zorunda mı?</b></summary>
+
+Hayır. Windows'ta **Durum → Bilgisayar açılınca → Ben başlatırım**'ı seç. Bilgisayar açıldığında EMYDPI kapalı gelir, **Başlat**'a basınca çalışır, **Durdur**'a basınca internetin eski hâline döner.
+
+</details>
+
+<details>
+<summary><b>Bilgisayarımda neyi değiştiriyor?</b></summary>
+
+Windows'ta **Ayarlar → Değişiklikler** sayfasında tek tek yazar: `hosts` satırları, DNS kuralı, Windows hizmeti, zamanlanmış görevler ve Discord ayarı. Aynı sayfadaki **Geri al** hepsini eski hâline getirir.
 
 </details>
 
@@ -138,7 +171,8 @@ Hayır, iPhone sürümü yok.
 - **Tek istisna Discord güncelleme dosyalarıdır.** Köprü bunları sunucu sertifikasını doğrulayarak indirir ve bilgisayarının içinden Discord'a verir. Hesap verisi içermezler.
 - Telemetri yoktur. Panel yalnızca yeni sürüm var mı diye GitHub'a bakar.
 - Günlükler cihazında kalır. Rapor paylaşmadan önce içeriğini gözden geçir.
-- Windows'ta `hosts` kayıtları, seçili servislere özel DNS kuralları ve bir Windows hizmeti eklenir. Kaldırınca geri alınır.
+- Windows'ta `hosts` kayıtları, seçili servislere özel DNS kuralları ve bir Windows hizmeti eklenir. Hepsi panelde **Ayarlar → Değişiklikler** sayfasında görünür, **Geri al** ya da kaldırma ile geri alınır.
+- Eklediğin sitelerin listesi yalnızca bilgisayarında durur ve bağlantı raporuna yazılmaz.
 
 ## Kaynak kod
 

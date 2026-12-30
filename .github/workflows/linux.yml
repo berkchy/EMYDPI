@@ -72,6 +72,25 @@ jobs:
             echo "PASS $round install"
           done
 
+      - name: Added site
+        run: |
+          sudo bash linux/emydpi.sh sites add https://www.Example.com/page
+          grep -qP '^127\.53\.53\.56\texample\.com$' /etc/hosts
+          grep -qP '^127\.53\.53\.56\twww\.example\.com$' /etc/hosts
+          result=$(curl -s -o /dev/null -w '%{http_code} %{remote_ip}' --max-time 25 https://example.com/)
+          echo "example.com $result"
+          [ "$result" = '200 127.53.53.56' ]
+          bash linux/emydpi.sh sites | grep -q 'example.com'
+          if sudo bash linux/emydpi.sh sites add discord.com; then echo 'built-in name accepted'; exit 1; fi
+          sudo bash linux/emydpi.sh sites disable example.com
+          if grep -q 'example.com' /etc/hosts; then echo 'disabled site still in hosts'; exit 1; fi
+          result=$(curl -s -o /dev/null -w '%{http_code} %{remote_ip}' --max-time 25 https://discord.com/api/v10/gateway)
+          echo "discord.com $result"
+          [ "$result" = '200 127.0.0.1' ]
+          sudo bash linux/emydpi.sh sites remove example.com
+          if bash linux/emydpi.sh sites | grep -q 'example.com'; then echo 'site not removed'; exit 1; fi
+          echo 'PASS added site'
+
       - name: Status and connection test
         run: |
           bash linux/emydpi.sh status

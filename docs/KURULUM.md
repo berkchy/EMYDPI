@@ -15,10 +15,12 @@ Takılırsan: [Sorun çözme](SORUN-COZME.md)
 1. **[EMYDPI.zip](https://github.com/yigitislamoglu/EMYDPI/releases/latest/download/EMYDPI.zip)** dosyasını indir.
 2. Dosyaya sağ tıkla, **Tümünü ayıkla** de ve silmeyeceğin bir klasör seç. Zip'in içinden çalıştırma.
 3. Klasördeki **EMYDPI.bat** dosyasını aç, Windows izin isterse **Evet** de.
-4. **Kur**'a bas ve bitmesini bekle.
+4. Ortadaki büyük **Kur** düğmesine bas ve bitmesini bekle.
 5. Discord veya Roblox açıksa kapatıp yeniden aç.
 
-Discord ve Roblox hazır seçili gelir. Wattpad'i eklemek veya birini kapatmak için paneldeki anahtarı değiştirip **Uygula**'ya bas.
+Discord ve Roblox hazır seçili gelir. Wattpad'i eklemek veya birini kapatmak için paneldeki anahtarı değiştirip **Değişikliği uygula**'ya bas.
+
+Kurulum bitince son satırlarda "Discord açılıyor", "Roblox açılıyor" yazmalı: kurulum, seçtiğin servislerin gerçekten açıldığını dener.
 
 **Pakette `.exe` yok**, hepsi okunabilir metin dosyası. EMYDPI'nin Windows hizmeti kurulum sırasında bu dosyalardan senin bilgisayarında oluşturulur ve `C:\Program Files\EMYDPI` klasörüne konur.
 
@@ -30,7 +32,11 @@ Windows, internetten indirilen ve tanımadığı dosyalarda bunu gösterir. Dosy
 
 - **Paneli açmak:** **EMYDPI.bat** dosyasını aç.
 - **Panel kapalıyken de çalışır.** Bilgisayar açılınca kendiliğinden başlar.
-- **Güncellemek:** Yeni zip'i ayrı bir klasöre çıkar, **EMYDPI.bat**'ı açıp **Onar**'a bas. Ayarların korunur.
+- **Yalnızca istediğinde çalışsın:** **Durum** sayfasında **Bilgisayar açılınca → Ben başlatırım**'ı seç, **Değişikliği uygula**'ya bas. Bilgisayar açıldığında EMYDPI kapalı gelir, **Başlat** ile açarsın. **Durdur**'a bastığında yönlendirmeler de kalkar, internetin eski hâline döner.
+- **Başka bir site eklemek:** **Siteler** sayfasına adresi yaz. **Denetle**, sitenin neden açılmadığını ve EMYDPI'nin açıp açamayacağını söyler. Açabiliyorsa **Ekle**'ye bas. Yalnızca adına göre engellenen siteler açılır.
+- **Güncellemek:** Yeni zip'i ayrı bir klasöre çıkar ve oradaki **EMYDPI.bat**'ı aç. Panel eski kurulumu görür, **Güncelle**'ye bas. Ayarların ve eklediğin siteler korunur.
+- **Bir şey çalışmıyorsa:** **Ayarlar → Bakım → Kurulumu onar**. Panelde kırmızı bir uyarı varsa yanındaki düğme aynı işi yapar.
+- **Neyi değiştirdiğini görmek ve geri almak:** **Ayarlar → Değişiklikler**. **Geri al**, programı silmeden tüm değişiklikleri eski hâline getirir.
 - **Kaldırmak:** Panelde **Ayarlar → Bakım → EMYDPI'yi kaldır**'a bas, sonra klasörü sil. Yönlendirmeler ve Discord ayarı da geri alınır.
 
 **2.6.1'i `EMYDPI-Kurulum.exe` ile kurduysan** önce Windows **Ayarlar → Uygulamalar → Yüklü uygulamalar → EMYDPI → Kaldır** ile kaldır, sonra yukarıdaki adımları uygula.
@@ -124,6 +130,9 @@ Komutları indirdiğin `linux` klasörünün içinde çalıştır.
 | Hattında çalışan yöntemi bulmak | `./emydpi.sh test` |
 | Son kayıtları görmek | `./emydpi.sh log` |
 | Durdurmak veya başlatmak | `sudo bash emydpi.sh stop` · `sudo bash emydpi.sh start` |
+| Başka bir site eklemek | `sudo bash emydpi.sh sites add ornek.com` |
+| Eklediğin siteleri görmek | `./emydpi.sh sites` |
+| Bir siteyi kapatmak, açmak, çıkarmak | `sudo bash emydpi.sh sites disable ornek.com` · `enable` · `remove` |
 | Güncellemek | Yeni paketi indirip 2. adımı tekrarla |
 | Kaldırmak | `sudo bash emydpi.sh uninstall` |
 
@@ -134,6 +143,8 @@ Hiçbir şey yazmadan `./emydpi.sh` çalıştırırsan numaralı bir menü açı
 - Programı `/opt/emydpi/emydpi.py` konumuna kopyalar.
 - `/etc/hosts` dosyasına yalnızca seçtiğin servislerin adreslerini, işaretli bir blok içinde ekler. Dosyanın geri kalanına dokunmaz.
 - `emydpi.service` adında bir systemd servisi kurar. Servis yalnızca bilgisayarın içinde (`127.0.0.1:443`) dinler.
+
+Site eklediysen listen `/opt/emydpi/emydpi-sites.txt` dosyasında durur. `/etc/hosts` joker desteklemediği için yalnızca sitenin kendisi ve `www` adresi yönlendirilir. `cdn.ornek.com` gibi alt adresleri ayrıca eklersin. Yalnızca adına göre engellenen siteler açılır.
 
 Sistem DNS ayarın, güvenlik duvarın ve diğer sitelerin trafiği değişmez. **Kaldır** komutu bu üçünü de geri alır.
 

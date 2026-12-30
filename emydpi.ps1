@@ -1,4 +1,4 @@
-﻿# EMYDPI v2.7.2 - Discord, Roblox ve Wattpad için yerel DPI/DNS atlatma
+﻿# EMYDPI v2.8.0 - Discord, Roblox ve Wattpad için yerel DPI/DNS atlatma
 # https://github.com/yigitislamoglu/EMYDPI  (MIT)
 # 1) hosts     : seçilen servislerin alan adları -> 127.53.53.55
 # 2) DNS kuralı: sadece bu servislerin DNS sorguları EMYDPI'ye gelir, cevap şifreli DNS'ten (önce Cloudflare) verilir
@@ -6,7 +6,8 @@
 # 4) proxy     : 127.53.53.55:443'te dinler, ClientHello'yu operatörün okuyamayacağı şekilde gönderir
 
 param(
-    [ValidateSet('install', 'uninstall', 'start', 'stop', 'status', 'statusjson', 'test', 'log', 'clearlog', 'fixdiscord', 'cfdns', 'resetdns')]
+    [ValidateSet('install', 'uninstall', 'start', 'stop', 'status', 'statusjson', 'test', 'log', 'clearlog', 'fixdiscord', 'cfdns', 'resetdns',
+                 'sites', 'checksite', 'restore', 'bootclean')]
     [string]$Action = 'status',
     # auto: hattına uyan yöntemi kendisi bulur. Diğerleri tek yöntemi zorlar.
     [ValidateSet('auto', 'splitsni', 'split2', 'tlsrec', 'tlsrecmid', 'tlsrec2', 'oob2', 'oob', 'oobmid', 'oobdis', 'disoob', 'disoobsni', 'splitdis', 'oobtls', 'disordersni', 'disordertls', 'disorder', 'recfrag', 'multi', 'frag')]
@@ -26,6 +27,13 @@ param(
     # normal: tüm bağlantılar, problems: yalnızca sorunlar
     [ValidateSet('', 'normal', 'problems')]
     [string]$LogLevel = '',
+    # Windows açılınca: auto = kendisi başlar, manual = sen Başlat'a basana kadar kapalı kalır
+    [ValidateSet('', 'auto', 'manual')]
+    [string]$Startup = '',
+    # sites: yapılacak iş ve site adı. checksite: denetlenecek site adı.
+    [ValidateSet('list', 'add', 'remove', 'enable', 'disable')]
+    [string]$SiteOp = 'list',
+    [string]$Site = '',
     # İşlemden sonra Discord'u yeniden başlatma
     [switch]$NoAppRestart,
     # Çakışan program bulunursa soru sorma
@@ -52,6 +60,8 @@ $ServiceExe  = Join-Path $ServiceDir 'emy-service.exe'
 $ServiceData = Join-Path $ServiceDir 'Data'
 $ServiceConf = Join-Path $ServiceDir 'service.conf'
 $TrayTask    = 'EMYDPI Tray'
+$BootTask    = 'EMYDPI Boot'
+$SitesFile   = Join-Path $ServiceDir 'emydpi-sites.txt'
 $DataDir     = if (Test-Path -LiteralPath $ServiceExe) { $ServiceData } else { $Dir }
 $LogFile    = Join-Path $DataDir 'emydpi.log'
 $StateFile  = Join-Path $DataDir 'emydpi-strategy.txt'
@@ -121,6 +131,54 @@ $ServiceZones = @{
 }
 $AllServices = @($ServiceDomains.Keys)
 
+# ---------------- kullanıcının eklediği siteler ----------------
+# Eklenen sitelerin ilk yerel adresi. Alt adlar 127.53.53.57 - .79 arasını DNS cevabıyla alır.
+# emydpi-proxy.cs içindeki PoolFirst / PoolCount ile aynı olmalı.
+$PoolIp = '127.53.53.56'
+$PoolPattern = '^127\.53\.53\.(5[6-9]|6\d|7\d)$'
+$MaxSites = 50
+# Kayıt altına alınamayan genel ekler. emydpi-proxy.cs (PublicSuffixes) ve linux/emydpi.py (PUBLIC_SUFFIXES) ile aynı olmalı.
+$PublicSuffixes = @('com.tr', 'net.tr', 'org.tr', 'gov.tr', 'edu.tr', 'k12.tr', 'av.tr', 'bel.tr', 'gen.tr', 'web.tr', 'name.tr',
+                    'info.tr', 'tv.tr', 'biz.tr', 'pol.tr', 'tsk.tr', 'dr.tr', 'bbs.tr', 'tel.tr', 'co.uk', 'org.uk', 'ac.uk',
+                    'gov.uk', 'com.au', 'co.jp', 'com.br', 'co.in', 'com.cn', 'co.kr', 'com.mx', 'co.za', 'com.ru')
+
+# "https://www.Ornek.com/sayfa" -> "ornek.com"
+function ConvertTo-HostText([string]$text) {
+    ([string]$text).Trim().ToLowerInvariant() -replace '^[a-z]+://', '' -replace '[/?#:].*$', '' -replace '^www\.', '' -replace '\.$', ''
+}
+# Eklenebilir site adı. Geçersizse ya da hazır servislerden birine aitse boş döner.
+function ConvertTo-SiteName([string]$text) {
+    $s = ConvertTo-HostText $text
+    if (-not $s -or $s.Length -gt 253 -or $PublicSuffixes -contains $s) { return '' }
+    if ($s -notmatch '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$') { return '' }
+    foreach ($zone in @($ServiceZones.Values | ForEach-Object { $_ })) {
+        if ($s -eq $zone -or $s.EndsWith(".$zone") -or $zone.EndsWith(".$s")) { return '' }
+    }
+    return $s
+}
+
+# Dosyadaki siteler: @{ Name; On }. Geçersiz satırlar yok sayılır.
+function Get-CustomSites([switch]$All) {
+    $list = New-Object System.Collections.Generic.List[object]
+    if (Test-Path -LiteralPath $SitesFile -PathType Leaf) {
+        foreach ($line in [IO.File]::ReadAllLines($SitesFile)) {
+            $t = $line.Trim()
+            $on = -not $t.StartsWith('#')
+            $name = ConvertTo-SiteName ($t.TrimStart('#').Trim())
+            if (-not $name -or @($list | Where-Object { $_.Name -eq $name }).Count) { continue }
+            $list.Add([pscustomobject]@{ Name = $name; On = $on })
+            if ($list.Count -ge $MaxSites) { break }
+        }
+    }
+    if ($All) { return $list.ToArray() }
+    return @($list | Where-Object { $_.On } | ForEach-Object { $_.Name })
+}
+function Save-CustomSites($sites) {
+    $lines = @($sites | ForEach-Object { if ($_.On) { $_.Name } else { '# ' + $_.Name } })
+    [IO.File]::WriteAllLines($SitesFile, [string[]]$lines, [Text.Encoding]::ASCII)
+}
+function Get-CustomHostNames { @(Get-CustomSites | ForEach-Object { $_; "www.$_" }) }
+
 # ---------------- DNS kuralı (NRPT) ----------------
 function Get-DnsRules { @(Get-DnsClientNrptRule -ErrorAction SilentlyContinue | Where-Object { $_.Comment -eq 'EMYDPI' }) }
 
@@ -130,7 +188,7 @@ function Remove-DnsRules {
 
 function Set-DnsRules([string[]]$svc) {
     Remove-DnsRules
-    $ns = @($svc | ForEach-Object { $ServiceZones[$_] } | ForEach-Object { $_; ".$_" })
+    $ns = @(@($svc | ForEach-Object { $ServiceZones[$_] }) + @(Get-CustomSites) | ForEach-Object { $_; ".$_" })
     Add-DnsClientNrptRule -Namespace $ns -NameServers $DnsIp -Comment 'EMYDPI' -DisplayName ('EMYDPI:' + ($svc -join ',')) | Out-Null
 }
 
@@ -327,11 +385,14 @@ function Get-StaleHosts([string[]]$svc) {
     }
     $stale = New-Object System.Collections.Generic.List[string]
     $legacyOk = $null
+    $custom = @(Get-CustomHostNames)
     foreach ($l in ((Read-Hosts) -split "`r?`n")) {
         $parts = @(($l -split '#')[0].Trim() -split '\s+')
         if ($parts.Count -lt 2) { continue }
         foreach ($d in @($parts | Select-Object -Skip 1)) {
             $d = $d.ToLower()
+            # Listeden çıkarılan sitenin satırı kaldıysa o site açılmaz.
+            if ($parts[0] -match $PoolPattern) { if ($custom -notcontains $d -and -not $stale.Contains($d)) { $stale.Add($d) }; continue }
             if (-not $expected.ContainsKey($d) -or $parts[0] -eq $expected[$d] -or $stale.Contains($d)) { continue }
             # Hizmet, eski 127.0.0.1 kayıtları durdukça orada da dinler. Adresi başka program tutuyorsa dinleyemez.
             if ($parts[0] -eq '127.0.0.1' -and $expected[$d] -eq $MainIp) {
@@ -1013,6 +1074,92 @@ function Invoke-LineTest([string[]]$svc) {
     return $result
 }
 
+# ---------------- yönlendirme ----------------
+# hosts kayıtlarını ve DNS kuralını seçili servislere ve eklenen sitelere göre yazar.
+# İkisi de yazılamadıysa $false döner.
+function Set-Routing([string[]]$svc) {
+    $domains = @($svc | ForEach-Object { $ServiceDomains[$_] })
+    $custom = @(Get-CustomHostNames)
+    Step ('Yönlendirme: ' + ($svc -join ' ve ') + $(if ($custom.Count) { " + $($custom.Count / 2) site" }))
+    $lines = @($domains | ForEach-Object { Get-HostsLine $_ }) + @($custom | ForEach-Object { "$PoolIp`t$_" })
+    $cur = Read-Hosts
+    $outside = Remove-ForeignEntries (Remove-Block $cur) ($domains + $custom)
+    $m = [regex]::Match($cur, '(?s)' + [regex]::Escape($Begin) + '(.*?)' + [regex]::Escape($End))
+    $curLines = @()
+    if ($m.Success) { $curLines = @($m.Groups[1].Value -split "`r?`n" | Where-Object { $_ -like '127.*' }) }
+    $sameSvc = $m.Success -and ([regex]::Match($cur, '# Servisler: ([A-Za-z,]+)').Groups[1].Value -eq ($svc -join ','))
+    $hostsOk = $true
+    if ($sameSvc -and $outside.Removed -eq 0 -and (($curLines -join "`n") -eq ($lines -join "`n"))) {
+        Ok 'hosts kayıtları zaten doğru, dokunulmadı.'
+    } else {
+        $block = @($Begin, ('# Servisler: ' + ($svc -join ',')), ('# Kurulum: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm'))) + $lines + @($End)
+        $hostsOk = Write-Hosts ($outside.Text.TrimEnd() + "`r`n`r`n" + ($block -join "`r`n") + "`r`n")
+        if ($hostsOk) {
+            if ($outside.Removed) { Ok "Başka araçlardan kalan $($outside.Removed) eski hosts kaydı temizlendi." }
+            Ok "$($lines.Count) adres yönlendirildi."
+        }
+    }
+
+    Step 'Servis DNS kuralları'
+    $dnsOk = $false
+    try { Set-DnsRules $svc; Clear-DnsClientCache -ErrorAction SilentlyContinue; $dnsOk = Test-DnsRules $svc } catch { }
+    if ($dnsOk) { Ok 'Seçilen servislerin DNS sorguları EMYDPI üzerinden çözülecek.' }
+    else { Remove-DnsRules; Info 'DNS kuralı bu bilgisayarda kullanılamadı, hosts kayıtlarıyla devam ediliyor.' }
+    Info 'Mevcut sistem DNS ayarı korundu. Cloudflare seçeneği Ayarlar bölümünde.'
+    ipconfig /flushdns | Out-Null
+
+    if (-not $hostsOk) {
+        Show-HostsBlocked
+        # Eski sürümden kalan hosts bloğu farklı servis seçimi içeriyorsa DNS kuralı onu tamamlar
+        if (-not $dnsOk) { return $false }
+        $stale = @(Get-StaleHosts $svc)
+        if ($stale.Count) {
+            Bad "hosts dosyasında eski kayıtlar kaldı. Şu adresler açılmayabilir: $(Get-StaleHostsText $stale)"
+            Info 'Antivirüsünün raporlarında hosts engeli varsa EMYDPI''ye izin ver, sonra Onar''a bas. Korumayı tamamen kapatma.'
+        } else { Ok 'Sorun değil: yönlendirme DNS kuralıyla yapıldı, hosts dosyası gerekmedi.' }
+    }
+    return $true
+}
+
+# Yönlendirmeleri kaldırır. Hepsi kalktıysa $true döner.
+function Remove-Routing {
+    Remove-DnsRules
+    $ok = $true
+    if (Hosts-Active) { $ok = Write-Hosts (Remove-Block (Read-Hosts)) }
+    ipconfig /flushdns | Out-Null
+    return [bool]($ok -and -not @(Get-DnsRules).Count)
+}
+
+# Kurulumdan sonra seçili servisler gerçekten EMYDPI üzerinden açılıyor mu? Sertifikayı da doğrular.
+$ServiceProbe = [ordered]@{ Discord = 'discord.com'; Roblox = 'www.roblox.com'; Wattpad = 'www.wattpad.com' }
+function Test-ThroughHost([string]$HostName, [string]$Ip) {
+    for ($try = 0; $try -lt 2; $try++) {
+        $client = New-Object Net.Sockets.TcpClient
+        try {
+            $pending = $client.BeginConnect($Ip, 443, $null, $null)
+            if (-not $pending.AsyncWaitHandle.WaitOne(3000)) { continue }
+            $client.EndConnect($pending)
+            $client.ReceiveTimeout = 9000; $client.SendTimeout = 9000
+            $ssl = New-Object Net.Security.SslStream($client.GetStream(), $false)
+            $ssl.AuthenticateAsClient($HostName)
+            return $true
+        } catch { } finally { $client.Close() }
+    }
+    return $false
+}
+function Test-Through([string[]]$svc) {
+    Step 'Son kontrol'
+    $bad = @()
+    foreach ($name in $svc) {
+        if (Test-ThroughHost $ServiceProbe[$name] $MainIp) { Ok "$name açılıyor." } else { $bad += $name }
+    }
+    if ($bad.Count) {
+        Bad "$($bad -join ', ') şu an EMYDPI üzerinden açılmadı."
+        Info "İnternetin açıksa Test sayfasındaki bağlantı testini çalıştır: hattına uyan yöntemi bulur. Olmazsa raporu bize gönder."
+    }
+}
+
+# ---------------- işlemler ----------------
 # ---------------- işlemler ----------------
 switch ($Action) {
     'install' {
@@ -1035,51 +1182,15 @@ switch ($Action) {
             exit 1
         }
         Save-InstallNote ''
-        Step ('Yönlendirme: ' + ($svc -join ' ve '))
-        $lines = @($domains | ForEach-Object { Get-HostsLine $_ })
-        $cur = Read-Hosts
-        $outside = Remove-ForeignEntries (Remove-Block $cur) $domains
-        $m = [regex]::Match($cur, '(?s)' + [regex]::Escape($Begin) + '(.*?)' + [regex]::Escape($End))
-        $curLines = @()
-        if ($m.Success) { $curLines = @($m.Groups[1].Value -split "`r?`n" | Where-Object { $_ -like '127.*' }) }
-        $sameSvc = $m.Success -and ([regex]::Match($cur, '# Servisler: ([A-Za-z,]+)').Groups[1].Value -eq ($svc -join ','))
-        $hostsOk = $true
-        if ($sameSvc -and $outside.Removed -eq 0 -and (($curLines -join "`n") -eq ($lines -join "`n"))) {
-            Ok 'hosts kayıtları zaten doğru, dokunulmadı.'
-        } else {
-            $block = @($Begin, ('# Servisler: ' + ($svc -join ',')), ('# Kurulum: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm'))) + $lines + @($End)
-            $hostsOk = Write-Hosts ($outside.Text.TrimEnd() + "`r`n`r`n" + ($block -join "`r`n") + "`r`n")
-            if ($hostsOk) {
-                if ($outside.Removed) { Ok "Başka araçlardan kalan $($outside.Removed) eski hosts kaydı temizlendi." }
-                Ok "$($domains.Count) adres yönlendirildi."
-            }
-        }
-
         if ($Mode -ne 'auto') { Info "Yöntem elle seçildi: $Mode. Sorun yaşarsan Otomatik'e dön." }
-
-        Step 'Servis DNS kuralları'
-        $dnsOk = $false
-        try { Set-DnsRules $svc; Clear-DnsClientCache -ErrorAction SilentlyContinue; $dnsOk = Test-DnsRules $svc } catch { }
-        if ($dnsOk) { Ok 'Seçilen servislerin DNS sorguları EMYDPI üzerinden çözülecek.' }
-        else { Remove-DnsRules; Info 'DNS kuralı bu bilgisayarda kullanılamadı, hosts kayıtlarıyla devam ediliyor.' }
-        Info 'Mevcut sistem DNS ayarı korundu. Cloudflare seçeneği Ayarlar bölümünde.'
-        ipconfig /flushdns | Out-Null
-
-        if (-not $hostsOk) {
-            Show-HostsBlocked
-            # Eski sürümden kalan hosts bloğu farklı servis seçimi içeriyorsa DNS kuralı onu tamamlar
-            if (-not $dnsOk) { exit 2 }
-            $stale = @(Get-StaleHosts $svc)
-            if ($stale.Count) {
-                Bad "hosts dosyasında eski kayıtlar kaldı. Şu adresler açılmayabilir: $(Get-StaleHostsText $stale)"
-                Info 'Antivirüsünün raporlarında hosts engeli varsa EMYDPI''ye izin ver, sonra Onar''a bas. Korumayı tamamen kapatma.'
-            } else { Ok 'Sorun değil: yönlendirme DNS kuralıyla yapıldı, hosts dosyası gerekmedi.' }
-        }
+        if (-not (Set-Routing $svc)) { exit 2 }
 
         Step 'Uygulamalar'
         if ($svc -contains 'Discord') { Update-DiscordSettings }
         else { Clear-DiscordSettings }
         if (-not $NoAppRestart) { Restart-Apps $svc }
+        Test-Through $svc
+        if ((Get-ServiceOption 'startup') -eq 'manual') { Info "Windows açılınca EMYDPI kapalı gelir. Kullanmak için Başlat'a basarsın." }
         Ok 'Kurulum tamam.'
     }
 
@@ -1087,7 +1198,7 @@ switch ($Action) {
         Step 'Kaldırma'
         # Yönlendirmeler temizlenene kadar çalışan proxy'yi durdurma.
         Remove-DnsRules
-        $dnsRemaining = (Get-DnsRules).Count -gt 0
+        $dnsRemaining = @(Get-DnsRules).Count -gt 0
         if (Test-Path $DnsBackup) { Restore-SystemDns }
         else { Info 'Sistem DNS ayarı korundu.' }
         $blocked = $false
@@ -1110,18 +1221,111 @@ switch ($Action) {
     'start' {
         Step 'Başlatma'
         if (-not (Test-Port443)) { exit 4 }
-        if (-not (Start-Proxy)) { exit 7 }
+        $manual = (Get-ServiceOption 'startup') -eq 'manual'
+        if (-not (Start-Proxy)) {
+            # Elle başlatmada yarım kalan yönlendirme bırakma: siteler eskisi gibi kalsın.
+            if ($manual) { $null = Remove-Routing }
+            exit 7
+        }
         $installedSvc = @(Get-InstalledServices)
+        # Elle başlatmada yönlendirmeler Durdur ile kaldırılır, burada geri yazılır.
+        if ($manual -and -not (Set-Routing $installedSvc)) { exit 2 }
         if ($installedSvc -contains 'Discord') { Update-DiscordSettings }
         if (-not $NoAppRestart) { Restart-Apps $installedSvc }
+        Test-Through $installedSvc
     }
 
     'stop' {
         Step 'Durdurma'
+        if ((Get-ServiceOption 'startup') -eq 'manual') {
+            # Yönlendirmeler kalırsa kapalıyken seçili siteler hiç açılmaz. Önce onları kaldır.
+            if (-not (Remove-Routing)) {
+                Show-HostsBlocked
+                Info 'Yönlendirmeler kaldırılamadığı için proxy açık bırakıldı.'
+                exit 2
+            }
+            Stop-Proxy
+            Clear-DiscordSettings
+            Ok 'EMYDPI durduruldu. Seçili siteler normal bağlantını kullanır.'
+        } else {
+            Stop-Proxy
+            Clear-DiscordSettings
+            Ok 'Proxy durduruldu.'
+            if ((Hosts-Active) -or @(Get-DnsRules).Count) { Info 'Proxy kapalıyken Discord/Roblox/Wattpad bağlanamaz. Tekrar açmak için Başlat''a bas.' }
+        }
+    }
+
+    # Program kurulu kalır, bilgisayardaki tüm değişiklikler geri alınır.
+    'restore' {
+        Step 'Eski haline getirme'
+        if (Test-Path $DnsBackup) { Restore-SystemDns }
+        $clean = Remove-Routing
+        if (-not $clean) {
+            Show-HostsBlocked
+            Info 'Yönlendirmeler kaldırılamadığı için proxy açık bırakıldı. Dosya iznini verip yeniden dene.'
+            exit 2
+        }
         Stop-Proxy
         Clear-DiscordSettings
-        Ok 'Proxy durduruldu.'
-        if ((Hosts-Active) -or (Get-DnsRules).Count) { Info 'Proxy kapalıyken Discord/Roblox/Wattpad bağlanamaz. Tekrar açmak için Başlat''a bas.' }
+        try { if (Get-ProxyService) { Set-Service -Name $ServiceName -StartupType Manual -ErrorAction Stop } } catch { }
+        Ok 'Yönlendirmeler, DNS kuralı ve Discord ayarı geri alındı. EMYDPI kapalı.'
+        Info "Yeniden kullanmak için Onar'a bas. Ayarların ve eklediğin siteler duruyor."
+    }
+
+    # Elle başlatma seçiliyken Windows açılışında çalışır: önceki oturumdan kalan yönlendirmeleri kaldırır.
+    'bootclean' {
+        if ((Get-ServiceOption 'startup') -ne 'manual') { exit 0 }
+        for ($i = 0; $i -lt 6; $i++) {
+            if (Proxy-Ready) { exit 0 }      # hızlı başlatmada hizmet açık kalır, dokunma
+            if (Remove-Routing) { exit 0 }
+            Start-Sleep -Seconds 5
+        }
+        exit 2
+    }
+
+    'checksite' {
+        Add-Type -Path $ProxyCs -ReferencedAssemblies 'System.dll', 'System.Core.dll', 'System.Security.dll'
+        exit [EmyProxy]::CheckSite($LogFile, (ConvertTo-HostText $Site))
+    }
+
+    'sites' {
+        $all = New-Object System.Collections.Generic.List[object]
+        Get-CustomSites -All | ForEach-Object { $all.Add($_) }
+        if ($SiteOp -eq 'list') {
+            if (-not $all.Count) { Info 'Eklenmiş site yok.' }
+            foreach ($s in $all) { Write-Host ('  {0,-40} {1}' -f $s.Name, $(if ($s.On) { 'açık' } else { 'kapalı' })) }
+            exit 0
+        }
+        if (-not (Test-Path -LiteralPath $ServiceExe)) { Bad "Site eklemeden önce EMYDPI'yi kur."; exit 1 }
+        $name = ConvertTo-SiteName $Site
+        if (-not $name) {
+            Bad "Geçerli bir site adı değil: $Site"
+            Info 'Örnek: ornek.com. Discord, Roblox ve Wattpad için Durum sayfasındaki anahtarları kullan.'
+            exit 1
+        }
+        $found = $all | Where-Object { $_.Name -eq $name } | Select-Object -First 1
+        switch ($SiteOp) {
+            'add' {
+                if ($found) { $found.On = $true }
+                elseif ($all.Count -ge $MaxSites) { Bad "En fazla $MaxSites site eklenebilir."; exit 1 }
+                else { $all.Add([pscustomobject]@{ Name = $name; On = $true }) }
+            }
+            'remove'  { if ($found) { $null = $all.Remove($found) } }
+            'enable'  { if ($found) { $found.On = $true } }
+            'disable' { if ($found) { $found.On = $false } }
+        }
+        if (-not $found -and $SiteOp -ne 'add') { Bad "$name listede yok."; exit 1 }
+        Save-CustomSites $all
+        Ok $(switch ($SiteOp) { 'add' { "$name eklendi." } 'remove' { "$name listeden çıkarıldı." } 'enable' { "$name açıldı." } 'disable' { "$name kapatıldı." } })
+        # Yönlendirme kuruluysa hemen uygula. Elle başlatmada kapalıyken yalnızca liste güncellenir.
+        if ((Hosts-Active) -or @(Get-DnsRules).Count) {
+            if (-not (Set-Routing @(Get-InstalledServices))) { exit 2 }
+            if ($SiteOp -in 'add', 'enable') {
+                Start-Sleep -Seconds 6      # hizmet listeyi 5 saniyede bir okur
+                if (Test-ThroughHost $name $PoolIp) { Ok "$name açılıyor." }
+                else { Info "$name şu an açılmadı. Siteler sayfasındaki Denetle ile nedenini görebilirsin." }
+            }
+        } else { Info "Değişiklik, EMYDPI'yi başlattığında geçerli olur." }
     }
 
     'test' {
@@ -1170,7 +1374,7 @@ switch ($Action) {
     }
 
     'status' {
-        $h = Hosts-Active; $d = (Get-DnsRules).Count -gt 0; $p = Proxy-Ready; $sd = SystemDns-IsCloudflare
+        $h = Hosts-Active; $d = @(Get-DnsRules).Count -gt 0; $p = Proxy-Ready; $sd = SystemDns-IsCloudflare
         $service = Get-ProxyService
         $t = Test-ProxyServiceHealth $service
         $s = @(Get-InstalledServices)
@@ -1216,7 +1420,7 @@ switch ($Action) {
             services  = @(Get-InstalledServices)
             hosts     = [bool](Hosts-Active)
             hostsstale = $(if ($service) { Get-StaleHostsText @(Get-StaleHosts (Get-InstalledServices)) } else { '' })
-            dns       = [bool]((Get-DnsRules).Count)
+            dns       = [bool](@(Get-DnsRules).Count)
             sysdns    = [bool](SystemDns-IsCloudflare)
             proxy     = $proxyReady
             portbusy  = $portBusy
@@ -1230,6 +1434,16 @@ switch ($Action) {
             bridgeset = (Get-ServiceOption 'bridge')
             tray      = (Get-ServiceOption 'tray')
             loglevel  = (Get-ServiceOption 'log')
+            startup   = (Get-ServiceOption 'startup')
+            # Kurulu hizmetin sürümü: panel daha yeniyse "Güncelle" düğmesini gösterir.
+            installed = $(try { [string](Get-Item -LiteralPath $ServiceExe -ErrorAction Stop).VersionInfo.FileVersion } catch { '' })
+            sites     = @(Get-CustomSites -All | ForEach-Object { [pscustomobject]@{ name = $_.Name; on = [bool]$_.On } })
+            # "Neye dokunuyorum" ekranı
+            hostslines = @((Read-Hosts) -split "`r?`n" | Where-Object { $_ -match '^127\.53\.53\.\d+\s' -or ($_ -match '^127\.0\.0\.1\s' -and $_ -match 'discord|roblox|wattpad') }).Count
+            dnsnames  = @(Get-DnsRules | ForEach-Object { $_.Namespace } | Where-Object { $_ -and -not ([string]$_).StartsWith('.') }).Count
+            sysdnsset = [bool](Test-Path -LiteralPath $DnsBackup)
+            traytask  = [bool](Test-Path -LiteralPath (Join-Path $env:SystemRoot "System32\Tasks\$TrayTask"))
+            boottask  = [bool](Test-Path -LiteralPath (Join-Path $env:SystemRoot "System32\Tasks\$BootTask"))
             conflicts = @(@(Get-Conflicts) | ForEach-Object { $_.Name } | Select-Object -Unique)
         } | ConvertTo-Json -Compress
     }

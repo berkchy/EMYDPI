@@ -23,7 +23,7 @@ import threading
 import time
 import urllib.request
 
-VERSION = "2.7.2"
+VERSION = "2.8.0"
 STATE_VERSION = "v9:"
 
 BEGIN_MARK = "# >>> EMYDPI BASLANGIC (otomatik - elle duzenlemeyin)"
@@ -74,6 +74,65 @@ SITE_DOMAINS = {f"{s}.roblox.com" for s in
 
 def local_address(domain):
     return SITE_IP if domain in SITE_DOMAINS else "127.0.0.1"
+
+
+# Kullanıcının eklediği siteler: /opt/emydpi/emydpi-sites.txt, satır başına bir alan adı, "#" ile başlayan satır kapalıdır.
+# /etc/hosts joker desteklemediği için yalnızca sitenin kendisi ve www yönlendirilir. Alt adlar ayrı satır olarak eklenir.
+CUSTOM_IP = "127.53.53.56"
+MAX_SITES = 50
+# Kayıt altına alınamayan genel ekler. Windows'taki emydpi.ps1 ($PublicSuffixes) ve emydpi-proxy.cs ile aynı olmalı.
+PUBLIC_SUFFIXES = {
+    "com.tr", "net.tr", "org.tr", "gov.tr", "edu.tr", "k12.tr", "av.tr", "bel.tr", "gen.tr", "web.tr", "name.tr",
+    "info.tr", "tv.tr", "biz.tr", "pol.tr", "tsk.tr", "dr.tr", "bbs.tr", "tel.tr", "co.uk", "org.uk", "ac.uk",
+    "gov.uk", "com.au", "co.jp", "com.br", "co.in", "com.cn", "co.kr", "com.mx", "co.za", "com.ru"
+}
+SITE_NAME_RE = re.compile(r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$")
+
+
+def site_name(text):
+    """'https://www.Ornek.com/sayfa' -> 'ornek.com'. Geçersizse ya da hazır servislerden birine aitse boş döner."""
+    s = re.sub(r"^[a-z]+://", "", str(text).strip().lower())
+    s = re.sub(r"[/?#:].*$", "", s)
+    s = re.sub(r"^www\.", "", s).rstrip(".")
+    if not s or len(s) > 253 or s in PUBLIC_SUFFIXES or not SITE_NAME_RE.match(s):
+        return ""
+    for zones in SERVICE_ZONES.values():
+        for zone in zones:
+            if s == zone or s.endswith("." + zone) or zone.endswith("." + s):
+                return ""
+    return s
+
+
+def sites_path():
+    return os.path.join(INSTALL_DIR if os.path.isdir(INSTALL_DIR) else os.path.dirname(os.path.abspath(__file__)), "emydpi-sites.txt")
+
+
+def load_custom_sites(include_disabled=False):
+    """include_disabled: [(ad, açık mı)] listesi. Değilse yalnızca açık sitelerin adları."""
+    sites = []
+    try:
+        with open(sites_path(), "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                t = line.strip()
+                name = site_name(t.lstrip("#").strip())
+                if name and all(name != n for n, _ in sites) and len(sites) < MAX_SITES:
+                    sites.append((name, not t.startswith("#")))
+    except OSError:
+        pass
+    return sites if include_disabled else [n for n, on in sites if on]
+
+
+def save_custom_sites(sites):
+    with open(sites_path(), "w", encoding="utf-8") as f:
+        f.write("".join((n if on else "# " + n) + "\n" for n, on in sites))
+
+
+def hosts_block(services):
+    domains = [d for s in services for d in SERVICE_DOMAINS[s]]
+    lines = [f"{local_address(d)}\t{d}" for d in domains]
+    for name in load_custom_sites():
+        lines += [f"{CUSTOM_IP}\t{name}", f"{CUSTOM_IP}\twww.{name}"]
+    return "\n".join([BEGIN_MARK] + lines + [END_MARK])
 
 
 SERVICE_ZONES = {
@@ -651,6 +710,7 @@ def handle_client(client_sock, allowed_suffixes, mode):
         host, noff, nlen = parse_sni(body)
         if not host or not is_allowed_host(host, allowed_suffixes):
             return
+        custom = is_allowed_host(host, CUSTOM_SITES)      # eklenen site genel yöntemi değiştirmez
         ips = resolve_host(host)
         if not ips:
             return
@@ -679,7 +739,9 @@ def handle_client(client_sock, allowed_suffixes, mode):
                     s_idx = STRATEGIES.index(strat)
                     with HOST_LOCK:
                         HOST_LEARNED[host] = s_idx
-                    if idx_try == 0:
+                    if custom:
+                        pass
+                    elif idx_try == 0:
                         FAIL_STREAK[s_idx] = 0
                     elif s_idx != LEARNED_IDX:
                         LEARNED_IDX = s_idx
@@ -687,7 +749,7 @@ def handle_client(client_sock, allowed_suffixes, mode):
                 break
             except Exception:
                 rsock.close()
-                if mode == "auto" and idx_try == 0:
+                if mode == "auto" and idx_try == 0 and not custom:
                     s_idx = STRATEGIES.index(strat)
                     FAIL_STREAK[s_idx] = FAIL_STREAK.get(s_idx, 0) + 1
 
@@ -738,8 +800,13 @@ def save_learned(idx):
         pass
 
 
+CUSTOM_SITES = []
+
+
 def run_proxy(port=443, mode="auto", services=("Discord", "Roblox")):
     allowed = [z for svc in services for z in SERVICE_ZONES.get(svc, [])]
+    CUSTOM_SITES[:] = load_custom_sites()
+    allowed += CUSTOM_SITES
     load_learned()
     load_dns_cache(allowed)
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -757,6 +824,17 @@ def run_proxy(port=443, mode="auto", services=("Discord", "Roblox")):
         except OSError as e:
             sites.close()
             log(f"[!] {SITE_IP}:{port} açılamadı, create.roblox.com gibi siteler açılmayabilir: {e}")
+        if CUSTOM_SITES:
+            extra = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            try:
+                extra.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                extra.bind((CUSTOM_IP, port))
+                extra.listen(64)
+                listeners.append(extra)
+                log("[i] Eklediğin siteler: " + ", ".join(CUSTOM_SITES))
+            except OSError as e:
+                extra.close()
+                log(f"[!] {CUSTOM_IP}:{port} açılamadı, eklediğin siteler açılmayabilir: {e}")
     log(f"[+] EMYDPI {VERSION} (Linux) başladı · yöntem: {mode} (son: {STRATEGIES[LEARNED_IDX]})")
 
     stop_ev = threading.Event()
@@ -931,10 +1009,8 @@ def install(services=("Discord", "Roblox"), mode="auto"):
             df.write(sf.read())
         os.chmod(dst_py, 0o755)
 
-    domains = [d for s in services for d in SERVICE_DOMAINS[s]]
-    block = "\n".join([BEGIN_MARK] + [f"{local_address(d)}\t{d}" for d in domains] + [END_MARK])
     cur = remove_hosts_block(read_hosts())
-    write_hosts_inplace(cur + "\n" + block + "\n")
+    write_hosts_inplace(cur + "\n" + hosts_block(services) + "\n")
     print(f"[+] /etc/hosts güncellendi ({', '.join(services)}).")
 
     svc_arg = ",".join(services)
@@ -974,7 +1050,72 @@ def uninstall():
         os.remove(SERVICE_PATH)
         subprocess.run(["systemctl", "daemon-reload"], check=False)
     write_hosts_inplace(remove_hosts_block(read_hosts()))
+    try:
+        os.remove(os.path.join(INSTALL_DIR, "emydpi-sites.txt"))
+    except OSError:
+        pass
     print("[+] EMYDPI kaldırıldı.")
+    return 0
+
+
+def installed_services():
+    """Kurulu servis seçimi: systemd biriminden okunur."""
+    try:
+        with open(SERVICE_PATH, "r", encoding="utf-8") as f:
+            m = re.search(r"--services (\S+)", f.read())
+        found = tuple(s for s in (m.group(1).split(",") if m else []) if s in SERVICE_DOMAINS)
+        return found or ("Discord", "Roblox")
+    except OSError:
+        return ("Discord", "Roblox")
+
+
+def sites(op="list", name=""):
+    current = load_custom_sites(include_disabled=True)
+    if op == "list":
+        if not current:
+            print("[i] Eklenmiş site yok. Eklemek için: sudo ./emydpi.sh sites add ornek.com")
+        for n, on in current:
+            print(f"  {n:<40} {'açık' if on else 'kapalı'}")
+        return 0
+    if os.geteuid() != 0:
+        print("[!] Site listesini değiştirmek için root/sudo yetkisi gerekir.")
+        return 1
+    clean = site_name(name)
+    if not clean:
+        print(f"[!] Geçerli bir site adı değil: {name}")
+        print("[i] Örnek: ornek.com. Discord, Roblox ve Wattpad için kurulumdaki --services seçeneğini kullan.")
+        return 1
+    names = [n for n, _ in current]
+    if op == "add":
+        if clean in names:
+            current = [(n, True if n == clean else on) for n, on in current]
+        elif len(current) >= MAX_SITES:
+            print(f"[!] En fazla {MAX_SITES} site eklenebilir.")
+            return 1
+        else:
+            current.append((clean, True))
+    elif clean not in names:
+        print(f"[!] {clean} listede yok.")
+        return 1
+    elif op == "remove":
+        current = [(n, on) for n, on in current if n != clean]
+    else:
+        current = [(n, (op == "enable") if n == clean else on) for n, on in current]
+    os.makedirs(INSTALL_DIR, exist_ok=True)
+    save_custom_sites(current)
+    print({"add": f"[+] {clean} eklendi.", "remove": f"[+] {clean} listeden çıkarıldı.",
+           "enable": f"[+] {clean} açıldı.", "disable": f"[+] {clean} kapatıldı."}[op])
+    if BEGIN_MARK not in read_hosts():
+        print("[i] Değişiklik, EMYDPI'yi kurduğunda geçerli olur: sudo ./emydpi.sh install")
+        return 0
+    write_hosts_inplace(remove_hosts_block(read_hosts()) + "\n" + hosts_block(installed_services()) + "\n")
+    if service_active():
+        subprocess.run(["systemctl", "restart", "emydpi.service"], check=False)
+        if not wait_listening(443):
+            print("[!] Servis yeniden başlamadı. Nedeni: sudo journalctl -u emydpi.service -n 30 --no-pager")
+            return 7
+    print("[i] Yalnızca sitenin kendisi ve www adresi yönlendirilir. Alt adresleri (ör. cdn.ornek.com) ayrıca ekle.")
+    print("[i] EMYDPI yalnızca adına göre engellenen siteleri açabilir.")
     return 0
 
 
@@ -995,7 +1136,9 @@ def status():
 
 def main():
     p = argparse.ArgumentParser(description=f"EMYDPI {VERSION} (Linux / Fedora)")
-    p.add_argument("action", nargs="?", default="status", choices=["install", "uninstall", "start", "stop", "status", "test", "log", "run"])
+    p.add_argument("action", nargs="?", default="status", choices=["install", "uninstall", "start", "stop", "status", "test", "log", "run", "sites"])
+    p.add_argument("site_op", nargs="?", default="list", choices=["list", "add", "remove", "enable", "disable"])
+    p.add_argument("site", nargs="?", default="")
     p.add_argument("--mode", default="auto", choices=["auto"] + STRATEGIES)
     p.add_argument("--services", default="Discord,Roblox")
     p.add_argument("--port", type=int, default=443)
@@ -1019,6 +1162,8 @@ def main():
             print("".join(open(log_path(), "r", encoding="utf-8", errors="ignore").readlines()[-40:]))
         else:
             print("[i] Henüz kayıt yok.")
+    elif args.action == "sites":
+        sys.exit(sites(args.site_op, args.site))
     elif args.action == "run":
         run_proxy(args.port, args.mode, svcs)
 

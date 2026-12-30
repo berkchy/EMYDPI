@@ -1,6 +1,6 @@
 @echo off
 setlocal
-set "VER=2.7.2"
+set "VER=2.8.0"
 title EMYDPI v%VER% - Discord + Roblox + Wattpad
 cd /d "%~dp0"
 
@@ -48,6 +48,9 @@ echo   [6] Log goster
 echo   [7] Yontem sec      (gelismis, normalde gerekmez)
 echo   [8] Servis sec      (Discord / Roblox / Wattpad)
 echo   [9] Cloudflare DNS  (1.1.1.1 ac / sifirla)
+echo   [S] Sitelerim       (baska bir site ekle / cikar)
+echo   [A] Acilis          (Windows ile baslasin / ben baslatirim)
+echo   [G] Geri al         (tum degisiklikleri eski haline getir)
 echo   [0] Cikis
 echo.
 set "secim="
@@ -62,6 +65,9 @@ if "%secim%"=="6" ( %PS% -Action log       & pause & goto menu )
 if "%secim%"=="7" goto yontem
 if "%secim%"=="8" goto servis
 if "%secim%"=="9" goto cfdns
+if /i "%secim%"=="S" goto siteler
+if /i "%secim%"=="A" goto acilis
+if /i "%secim%"=="G" ( %PS% -Action restore & pause & goto menu )
 if "%secim%"=="0" exit /b
 goto menu
 
@@ -82,6 +88,40 @@ if "%sv%"=="2" ( %PS% -Action install -Services "Discord"        & pause & goto 
 if "%sv%"=="4" ( %PS% -Action install -Services "Wattpad" & pause & goto menu )
 if "%sv%"=="5" ( %PS% -Action install -Services "Discord,Roblox,Wattpad" & pause & goto menu )
 if "%sv%"=="3" ( %PS% -Action install -Services "Roblox"         & pause & goto menu )
+goto menu
+
+:siteler
+echo.
+%PS% -Action sites
+echo.
+echo   [1] Site ekle
+echo   [2] Siteyi listeden cikar
+echo   [3] Site neden acilmiyor? (denetle)
+echo   [0] Geri
+echo.
+set "st="
+set /p "st=Seciminiz: "
+if "%st%"=="0" goto menu
+if "%st%"=="" goto menu
+set "site="
+set /p "site=Site adresi (ornek: ornek.com): "
+if "%site%"=="" goto siteler
+if "%st%"=="1" ( %PS% -Action sites -SiteOp add -Site "%site%" & pause & goto siteler )
+if "%st%"=="2" ( %PS% -Action sites -SiteOp remove -Site "%site%" & pause & goto siteler )
+if "%st%"=="3" ( %PS% -Action checksite -Site "%site%" & pause & goto siteler )
+goto siteler
+
+:acilis
+echo.
+echo   Windows acilinca EMYDPI ne yapsin?
+echo   [1] Kendisi baslasin (onerilen)
+echo   [2] Ben baslatirim  (kapali gelir, [3] ile acilir)
+echo   [0] Geri
+echo.
+set "ac="
+set /p "ac=Seciminiz: "
+if "%ac%"=="1" ( %PS% -Action install -Startup auto   & pause & goto menu )
+if "%ac%"=="2" ( %PS% -Action install -Startup manual & pause & goto menu )
 goto menu
 
 :cfdns

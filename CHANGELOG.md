@@ -1,5 +1,36 @@
 # Değişiklik Günlüğü
 
+## [2.8.0] - 2026-12-30
+
+Büyük güncelleme. Kısa ve sade anlatımı: [2.8.0 sürüm notları](https://github.com/yigitislamoglu/EMYDPI/releases/tag/v2.8.0)
+
+Windows:
+
+- **Kendi siteni ekleyebilirsin.** Paneldeki yeni **Siteler** sayfasına adresi yaz, **Ekle**'ye bas. Site, Discord ve Roblox ile aynı yoldan açılır. İstediğin zaman kapatabilir ya da listeden çıkarabilirsin. En fazla 50 site eklenir.
+- **"Bu site neden açılmıyor?" denetimi.** **Denetle**, birkaç saniyede sitenin engelli olup olmadığını ve EMYDPI'nin açıp açamayacağını söyler: engelli değil, adından engelli (açılır), operatör DNS'i yanlış adres veriyor (açılır) ya da sunucuya ulaşılamıyor (açılmaz).
+- **Açılışta başlasın mı, sen mi başlatacaksın?** Durum sayfasındaki **Bilgisayar açılınca** seçimiyle EMYDPI'yi yalnızca istediğinde çalıştırabilirsin. "Ben başlatırım" seçiliyken **Durdur**, yönlendirmeleri de kaldırır: EMYDPI kapalıyken internetin hiç kurulmamış gibi çalışır.
+- **Panel baştan tasarlandı.** Ortada tek büyük güç düğmesi var (Kur, Başlat ya da Durdur): çalışırken yeşil yanar, çevresinde halka döner. Menü sola taşındı. Her servisin kutusunda canlı durumu yazar ("Bağlı · 138 ms"), altında son olaylar akar. Renkler koyu griye döndü, sayfalar kayarak açılır. Windows'ta animasyonları kapattıysan ya da uzak masaüstündeysen panel hareketsiz kalır.
+- **Sorun kutusunda çözüm düğmesi.** Çakışan program, dolu port ve eski `hosts` kaydı uyarılarının yanında artık ne yapılacağını başlatan tek bir düğme var.
+- **Ayarlar → Değişiklikler: EMYDPI bilgisayarında neye dokunuyor?** `hosts` satırları, DNS kuralı, Windows hizmeti, zamanlanmış görevler ve Discord ayarı tek sayfada. **Geri al**, hepsini eski hâline getirir ve programı silmeden EMYDPI'yi kapatır.
+- **Güncellemek kolaylaştı.** Yeni paketteki `EMYDPI.bat`'ı açınca panel eski kurulumu görür ve **Güncelle** düğmesini gösterir.
+- **Tek tıkla sorun bildirme.** Yardım sayfasındaki düğme bağlantı testini çalıştırır, raporu hazırlar ve GitHub sayfasını açar. Raporda ne olduğu önceden yazar. Kendi eklediğin sitelerin adları rapora girmez.
+- **Kurulum sonunda gerçek deneme.** Kurulum ve başlatma, seçili servislerin EMYDPI üzerinden gerçekten açıldığını dener ve sonucu yazar.
+- Bağlantı testi, bildiğimiz operatörler için kısa bir not gösterir (çalıştığı bildirildi, bilinen sorun var gibi).
+- Düzeltme: tek DNS kuralı varken panel kuralı yok sanıyordu. `hosts` dosyası hiç yazılamayan bilgisayarlarda EMYDPI çalıştığı hâlde "Onarım gerekli" görünebiliyordu.
+- Eklenen sitelerin alt adresleri ayrı yerel adresler (`127.53.53.56` – `127.53.53.79`) kullanır. Böylece aynı sertifikayı paylaşan alt adresler tek bağlantıya düşüp yanlış sunucuya gitmez.
+- Komut satırı: `emydpi.ps1 -Action sites -SiteOp add|remove|enable|disable -Site ornek.com`, `-Action checksite -Site ornek.com`, `-Action restore`, `-Action install -Startup manual`. `EMYDPI.bat` menüsüne **[S] Sitelerim**, **[A] Açılış** ve **[G] Geri al** eklendi.
+
+Linux:
+
+- **Site ekleme komut satırından:** `sudo ./emydpi.sh sites add ornek.com`, `remove`, `enable`, `disable` ve `./emydpi.sh sites` (liste). `/etc/hosts` joker desteklemediği için yalnızca sitenin kendisi ve `www` adresi yönlendirilir, alt adresleri ayrıca eklersin.
+
+Bilinen sınırlar:
+
+- Site ekleme yalnızca **adına göre** engellenen sitelerde işe yarar. Adresi (IP) engellenen sitelerde ve oyunların kendi (UDP) bağlantılarında çalışmaz.
+- Tarayıcıda **Güvenli DNS** açıksa eklenen sitenin alt adresleri açılmayabilir. Sitenin kendisi ve `www` adresi `hosts` dosyasından açılır.
+- Antivirüs `hosts` dosyasını koruyorsa "Ben başlatırım" seçeneğinde yönlendirmeler kaldırılamayabilir. Panel bunu söyler ve EMYDPI'yi açık bırakır.
+- macOS sürümü bu güncellemede değişmedi.
+
 ## [2.7.2] - 2026-12-28
 
 Windows:

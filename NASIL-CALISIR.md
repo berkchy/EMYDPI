@@ -195,6 +195,16 @@ Hizmetin ve yönlendirmelerin kurulumu yönetici izni gerektirir. Proxy, yöneti
 
 `Kaldır` yönlendirmeleri temizler, ardından hizmeti ve tepsi görevini kaldırır. Yönlendirmeler temizlenemezse hizmet korunur.
 
+### Kendi eklediğin siteler
+
+Siteler sayfasından eklediğin adlar `C:\Program Files\EMYDPI\emydpi-sites.txt` dosyasına yazılır. Bu dosyayı yalnızca yönetici değiştirebilir, hizmet yalnızca okur ve 5 saniyede bir yeniden bakar. Bu yüzden site eklemek hizmeti yeniden başlatmaz.
+
+Eklenen site Discord ile aynı yoldan geçer: adı `hosts` dosyasına ve DNS kuralına eklenir, hizmet yalnızca listedeki adlara aracılık eder. Listede olmayan bir ad için gelen bağlantı geri çevrilir.
+
+Eklenen sitelerin yerel adresleri `127.53.53.56` ile `127.53.53.79` arasındadır. Sitenin kendisi ve `www` ilk adresi kullanır, diğer alt adresler DNS cevabında sırayla kalan adresleri alır. Sebebi create.roblox.com'da yaşadığımız hata: aynı sertifikayı paylaşan iki alt adres aynı yerel adreste durursa tarayıcı tek bağlantıyı ikisi için kullanır ve sayfayı yanlış sunucudan ister.
+
+Eklenen bir site, Discord ve Roblox için öğrenilen yöntemi değiştirmez. Kendi sunucusunda işe yarayan yöntem yalnızca o site için hatırlanır.
+
 ## 5. Bilgisayar açıldığında ne oluyor?
 
 1. Windows, `EMYDPIProxy` hizmetini otomatik başlatır. Hizmet oturum açılmadan da çalışabilir.
@@ -202,6 +212,8 @@ Hizmetin ve yönlendirmelerin kurulumu yönetici izni gerektirir. Proxy, yöneti
 3. Oturum açıldığında görev zamanlayıcı tepsi simgesini başlatır. Simgeye çift tıklamak arayüzü açar.
 
 Windows simgeyi gizli simgeler menüsüne alabilir. Arayüzü veya simgeyi kapatmak hizmeti durdurmaz.
+
+**"Ben başlatırım" seçiliyse** Windows hizmeti açılışta başlamaz. Durdur'a bastığında `hosts` satırları ve DNS kuralı da kaldırılır, Başlat'a bastığında geri yazılır. Bilgisayarı EMYDPI açıkken kapattıysan yönlendirmeler diskte kalmış olur. Bunun için "EMYDPI Boot" adında bir zamanlanmış görev vardır: Windows açılırken hizmet çalışmıyorsa kalan yönlendirmeleri siler. Görev, yalnızca yöneticinin yazabildiği program klasöründeki betiği çalıştırır.
 
 ## 6. Bellek kullanımını nasıl kontrol ederim?
 

@@ -36,7 +36,10 @@ if [ -z "$ACT" ]; then
   esac
 fi
 
-if [[ "$ACT" =~ ^(install|uninstall|start|stop)$ ]] && [ "$(id -u)" -ne 0 ]; then
+NEED_ROOT=0
+if [[ "$ACT" =~ ^(install|uninstall|start|stop)$ ]]; then NEED_ROOT=1; fi
+if [ "$ACT" = "sites" ] && [ -n "${2:-}" ] && [ "${2:-}" != "list" ]; then NEED_ROOT=1; fi
+if [ "$NEED_ROOT" -eq 1 ] && [ "$(id -u)" -ne 0 ]; then
   exec sudo python3 "$PY" "$ACT" "${@:2}"
 fi
 

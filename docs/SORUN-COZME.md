@@ -52,7 +52,7 @@ Sonra tarayıcıyı tamamen kapatıp aç.
 
 ## Roblox
 
-1. Paneldeki haritada **Roblox** açık olsun, değiştirdiysen **Uygula**'ya bas.
+1. Panelin **Durum** sayfasında **Roblox** kutusu açık olsun, değiştirdiysen **Değişikliği uygula**'ya bas.
 2. Görev Yöneticisi'nden Roblox'u kapatıp yeniden aç.
 3. Site açılıyor ama oyuna giremiyorsan raporunda bunu belirt. İkisi farklı bağlantılardır.
 
@@ -79,6 +79,42 @@ Emin olamadıysan temizletmek her zaman güvenli seçenektir. EMYDPI'yi sonra ye
 **Temizlikten sonra Discord hiç açılmıyorsa** EMYDPI'nin dosyaları silinmiş ama yönlendirmeleri kalmış olabilir. EMYDPI.zip'i yeniden indirip **Onar**'a bas. EMYDPI'yi artık istemiyorsan ardından **Ayarlar → Bakım → EMYDPI'yi kaldır**'ı kullan, yönlendirmeler de silinir.
 
 **VirusTotal'da neden tespit çıkmıştı?** 2.6.0 ve 2.6.1'de paketin içinde hazır, imzasız bir `.exe` vardı ve birkaç motor bunu şüpheli buldu. 2.6.2'den itibaren `.exe` dağıtmıyoruz, paket yalnızca okunabilir metin dosyalarından oluşuyor. Hizmet yine de bilgisayarında oluşturulup çalıştığı için antivirüsün davranışına uyarı verme ihtimali sürer.
+
+<a name="hosts"></a>
+
+## hosts dosyasına yazılamıyor
+
+Panel "Windows hosts dosyasında eski kayıtlar kaldı" diyorsa ya da kurulum "hosts dosyasına yazılamadı: erişim engellendi" yazıyorsa bir güvenlik programı dosyayı koruyordur. EMYDPI yönetici izniyle bile yazamaz.
+
+Ne olur? Yeni kurulumda çoğu zaman sorun çıkmaz, yönlendirme DNS kuralıyla yapılır. Eski bir sürümden güncellediysen eski satırlar kalır ve o satırlardaki adresler (örneğin `create.roblox.com`) bir açılıp bir açılmayabilir.
+
+1. Uyarının yanındaki **Onar**'a bir kez bas. Geçici bir kilitse düzelir.
+2. Uyarı kalırsa antivirüsünün **Raporlar** ya da **Koruma geçmişi** bölümüne bak. `hosts` dosyasıyla ilgili bir engel görürsen yalnızca o işleme izin ver, sonra **Onar**'a yeniden bas.
+3. Raporda bir şey yoksa satırları elle sil: Başlat'a **Not Defteri** yaz, sağ tıkla, **Yönetici olarak çalıştır** de. **Dosya → Aç** ile `C:\Windows\System32\drivers\etc\hosts` dosyasını aç, `# >>> EMYDPI BASLANGIC` ile `# <<< EMYDPI BITIS` arasındaki satırları sil ve kaydet. Sonra panelde **Onar**'a bas.
+
+Korumayı tamamen kapatma ve `powershell.exe` için genel bir istisna ekleme: ikisi de bilgisayarını gereksiz yere açık bırakır.
+
+**Kaspersky hakkında bildiğimiz:** Bir bilgisayarda Kaspersky Standard yüklüyken dosyaya yönetici izniyle de yazılamadı. `hosts` dosyasını **Tehditler ve İstisnalar** listesine eklemek sonucu değiştirmedi. Kaspersky forumundaki kullanıcılar engelin **Saldırı Önleme** bölümünden geldiğini yazıyor. Bunu kendimiz doğrulayamadık. Sende çözen ayarı bulursan [bize yaz](https://github.com/yigitislamoglu/EMYDPI/issues/new/choose), buraya ekleyelim.
+
+<a name="eklenen-site"></a>
+
+## Eklediğim site açılmıyor
+
+**Siteler** sayfasında adresi yazıp **Denetle**'ye bas. Sonuç dört şeyden biridir:
+
+| Denetle ne dedi? | Anlamı |
+| --- | --- |
+| Engelli görünmüyor | Site bu hatta açık. Sorun tarayıcıda ya da sitenin kendisinde. Eklemen gerekmiyor. |
+| Adından engellenmiş, EMYDPI açabiliyor | **Ekle**'ye bas. |
+| Operatörünün DNS'i yanlış adres veriyor | **Ekle**'ye bas, EMYDPI doğru adresi kullanır. |
+| Sunucuya ulaşılamıyor | Site kapalı ya da adresi (IP) engellenmiş. EMYDPI bu tür engeli açamaz. |
+
+Ekledikten sonra hâlâ açılmıyorsa:
+
+- Tarayıcıyı tamamen kapatıp aç.
+- Tarayıcının **Güvenli DNS** ayarını kapat. Açıkken sitenin alt adresleri (`cdn.ornek.com` gibi) EMYDPI'ye gelmez.
+- Site, içeriğini başka bir alan adından yüklüyorsa (örneğin `ornekcdn.net`) onu da ekle. Tarayıcıda F12 → **Ağ** sekmesinde kırmızı satırlardaki alan adlarına bakabilirsin.
+- Oyunlar ve sesli sohbetler çoğu zaman adla değil doğrudan adresle (UDP) bağlanır. Site ekleme bunlarda işe yaramaz.
 
 ## Kurulum tamamlanmadı
 

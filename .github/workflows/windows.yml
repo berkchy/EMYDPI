@@ -108,6 +108,67 @@ jobs:
           Check-Both 'Apache opened again:'
           Get-Process httpd | Stop-Process -Force
 
+      - name: Added sites, manual start and restore
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Check($ok, $text) { if (-not $ok) { throw "FAIL $text" }; "PASS $text" }
+          function Emy { & powershell -NoProfile -ExecutionPolicy Bypass -File .\emydpi.ps1 @args }
+          function Hosts { [IO.File]::ReadAllText("$env:SystemRoot\System32\drivers\etc\hosts") }
+          function Rules { @(Get-DnsClientNrptRule | Where-Object { $_.Comment -eq 'EMYDPI' }).Count }
+          function Via($url) { & curl.exe -s -o NUL -w '%{http_code} %{remote_ip}' --max-time 25 $url }
+
+          $out = (Emy -Action checksite -Site example.com) -join "`n"
+          $out
+          Check ($out -match 'SONUC:open') 'site check reports an open site'
+          Emy -Action sites -SiteOp add -Site discord.com
+          Check ($LASTEXITCODE -eq 1) 'built-in service name is refused as a site'
+          Emy -Action sites -SiteOp add -Site 'https://www.Example.com/page'
+          Check ($LASTEXITCODE -eq 0) 'site added'
+          Check ((Hosts) -match '(?m)^127\.53\.53\.56\s+example\.com\r?$' -and (Hosts) -match '(?m)^127\.53\.53\.56\s+www\.example\.com\r?$') 'site and www are in hosts'
+          $r = Via https://example.com/
+          Check ($r -eq '200 127.53.53.56') "added site opens through EMYDPI ($r)"
+          $sub = [Net.Dns]::GetHostAddresses('emy-sub.example.com') | ForEach-Object { "$_" }
+          Check ("$sub" -match '^127\.53\.53\.(5[7-9]|6\d|7\d)$') "subdomain gets its own address from the DNS rule ($sub)"
+          Check ((Via https://discord.com/api/v10/gateway) -eq '200 127.53.53.55') 'Discord still works'
+          $j = Emy -Action statusjson | ConvertFrom-Json
+          Check (@($j.sites).Count -eq 1 -and $j.sites[0].name -eq 'example.com' -and $j.sites[0].on -and $j.dns -and $j.hostslines -gt 50) 'status lists the site and the DNS rule'
+          Emy -Action sites -SiteOp disable -Site example.com
+          Check ($LASTEXITCODE -eq 0 -and (Hosts) -notmatch 'example\.com') 'disabled site leaves hosts'
+          Clear-DnsClientCache
+          Check ((Via https://example.com/) -notmatch ' 127\.') 'disabled site connects directly'
+          Emy -Action sites -SiteOp remove -Site example.com
+          Check ($LASTEXITCODE -eq 0 -and -not @((Emy -Action statusjson | ConvertFrom-Json).sites).Count) 'site removed'
+
+          Emy -Action install -NoPrompt -Startup manual
+          Check ($LASTEXITCODE -eq 0) 'install with manual start'
+          $s = Get-CimInstance Win32_Service -Filter "Name='EMYDPIProxy'"
+          Check ($s.State -eq 'Running' -and $s.StartMode -eq 'Manual') 'service is running and starts manually'
+          Check ([bool](Get-ScheduledTask -TaskName 'EMYDPI Boot' -ErrorAction SilentlyContinue)) 'boot cleanup task exists'
+          Check ((Emy -Action statusjson | ConvertFrom-Json).task) 'manual service counts as healthy'
+          Emy -Action stop
+          Check ($LASTEXITCODE -eq 0 -and (Hosts) -notmatch 'EMYDPI' -and (Rules) -eq 0) 'stop removes the redirects in manual mode'
+          Check ((Get-Service EMYDPIProxy).Status -eq 'Stopped') 'service stopped'
+          Clear-DnsClientCache
+          Check ((Via https://discord.com/api/v10/gateway) -notmatch ' 127\.') 'Discord connects directly while stopped'
+          Emy -Action start -NoAppRestart
+          Check ($LASTEXITCODE -eq 0 -and (Hosts) -match 'EMYDPI BASLANGIC') 'start writes the redirects back'
+          Check ((Via https://discord.com/api/v10/gateway) -eq '200 127.53.53.55') 'Discord goes through EMYDPI after start'
+          # Bilgisayar çalışırken kapatılmış gibi: hizmet durur, yönlendirmeler kalır. Açılış görevi temizlemeli.
+          Stop-Service EMYDPIProxy -Force
+          Start-ScheduledTask -TaskName 'EMYDPI Boot'
+          for ($i = 0; $i -lt 40 -and ((Hosts) -match 'EMYDPI' -or (Rules)); $i++) { Start-Sleep 1 }
+          Check ((Hosts) -notmatch 'EMYDPI' -and (Rules) -eq 0) 'boot task removes leftover redirects'
+          Emy -Action install -NoPrompt -Startup auto
+          Check ($LASTEXITCODE -eq 0 -and (Get-CimInstance Win32_Service -Filter "Name='EMYDPIProxy'").StartMode -eq 'Auto') 'back to automatic start'
+          Check (-not (Get-ScheduledTask -TaskName 'EMYDPI Boot' -ErrorAction SilentlyContinue)) 'boot cleanup task removed'
+
+          Emy -Action restore
+          Check ($LASTEXITCODE -eq 0 -and (Hosts) -notmatch 'EMYDPI' -and (Rules) -eq 0 -and (Get-Service EMYDPIProxy).Status -eq 'Stopped') 'restore undoes every change and keeps the program'
+          Check (Test-Path "$env:ProgramFiles\EMYDPI\emy-service.exe") 'program is still installed after restore'
+          Emy -Action install -NoPrompt
+          Check ($LASTEXITCODE -eq 0 -and (Via https://www.roblox.com/) -match '127\.53\.53\.55') 'repair after restore works'
+
       - name: Connection test
         shell: powershell
         run: |
@@ -126,3 +187,5 @@ jobs:
           Check ([IO.File]::ReadAllText("$env:SystemRoot\System32\drivers\etc\hosts") -notmatch 'EMYDPI') 'hosts entries removed'
           Check (-not @(Get-DnsClientNrptRule | Where-Object { $_.Comment -eq 'EMYDPI' }).Count) 'DNS rules removed'
           Check (-not (Test-Path "$env:ProgramFiles\EMYDPI\emy-service.exe")) 'service program removed'
+          Check (-not (Test-Path "$env:ProgramFiles\EMYDPI\emydpi-sites.txt")) 'site list removed'
+          Check (-not (Get-ScheduledTask -TaskName 'EMYDPI Boot' -ErrorAction SilentlyContinue)) 'boot task removed'
