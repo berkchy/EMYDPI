@@ -1,44 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/mainRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_root"
-    android:fitsSystemWindows="true"
+    android:background="@color/md_surface"
     android:orientation="vertical">
 
     <!-- Üst başlık -->
     <LinearLayout
+        android:id="@+id/topBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="18dp"
-        android:paddingBottom="10dp">
+        android:paddingStart="20dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="12dp">
 
         <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
             android:contentDescription="@string/app_name"
             android:src="@drawable/ic_launcher_emydpi" />
 
-        <TextView
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
+            android:layout_marginStart="12dp"
             android:layout_weight="1"
-            android:text="EMYDPI"
-            android:textColor="@color/text_primary"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="EMYDPI"
+                android:textColor="@color/md_on_surface"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Yerel DPI / DNS atlatma"
+                android:textColor="@color/md_on_surface_variant"
+                android:textSize="12.5sp" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/txtVersion"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="@color/text_muted"
-            android:textSize="12sp" />
+            android:background="@drawable/bg_chip"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp"
+            android:textColor="@color/md_primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <!-- Sayfa içerikleri -->
@@ -52,169 +71,326 @@
             android:id="@+id/pageHome"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:clipToPadding="false"
             android:fillViewport="true">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingHorizontal="16dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="24dp">
 
-                <!-- Durum kartı -->
-                <LinearLayout
+                <!-- Durum kartı (hero) -->
+                <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardStatus"
+                    style="@style/Widget.EMYDPI.Card.Hero"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_card"
-                    android:orientation="vertical"
-                    android:padding="18dp">
+                    android:layout_height="wrap_content">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:background="@drawable/bg_hero"
+                        android:orientation="vertical"
+                        android:padding="20dp">
 
-                        <View
-                            android:id="@+id/statusDot"
-                            android:layout_width="14dp"
-                            android:layout_height="14dp"
-                            android:background="@color/text_muted" />
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <View
+                                android:id="@+id/statusDot"
+                                android:layout_width="14dp"
+                                android:layout_height="14dp"
+                                android:background="@drawable/bg_status_dot" />
+
+                            <TextView
+                                android:id="@+id/txtStatusTitle"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="10dp"
+                                android:layout_weight="1"
+                                android:text="Hazır"
+                                android:textColor="@color/md_on_primary_container"
+                                android:textSize="22sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_chip_primary"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="4dp"
+                                android:text="Yerel VPN"
+                                android:textColor="@color/md_on_primary"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
 
                         <TextView
-                            android:id="@+id/txtStatusTitle"
-                            android:layout_width="wrap_content"
+                            android:id="@+id/txtStatusSub"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
-                            android:text="Hazır"
-                            android:textColor="@color/text_primary"
-                            android:textSize="19sp"
-                            android:textStyle="bold" />
+                            android:layout_marginTop="8dp"
+                            android:lineSpacingExtra="3dp"
+                            android:text="Başlat'a dokun; yalnızca seçtiğin uygulamalar yerel DPI/DNS atlatmadan geçer."
+                            android:textColor="@color/md_on_primary_container"
+                            android:textSize="14sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnToggleVpn"
+                            style="@style/Widget.EMYDPI.Button.Primary"
+                            android:layout_width="match_parent"
+                            android:layout_height="56dp"
+                            android:layout_marginTop="18dp"
+                            android:text="Başlat"
+                            android:textColor="@color/md_on_primary"
+                            android:textSize="16sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/md_primary"
+                            app:icon="@drawable/ic_power"
+                            app:iconPadding="10dp"
+                            app:iconTint="@color/md_on_primary" />
                     </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/txtStatusSub"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Başlat'a dokun; yalnızca seçtiğin uygulamalar yerel DPI/DNS atlatmadan geçer."
-                        android:textColor="@color/text_secondary"
-                        android:textSize="13.5sp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnToggleVpn"
-                        android:layout_width="match_parent"
-                        android:layout_height="52dp"
-                        android:layout_marginTop="16dp"
-                        android:text="Başlat"
-                        android:textAllCaps="false"
-                        android:textColor="@color/text_primary"
-                        android:textSize="15sp"
-                        app:backgroundTint="@color/accent"
-                        app:cornerRadius="12dp" />
-                </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
                 <!-- Yeni sürüm varsa görünür -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnUpdate"
+                    style="@style/Widget.EMYDPI.Button.Tonal"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
                     android:layout_marginTop="14dp"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
+                    android:textColor="@color/md_on_secondary_container"
                     android:textSize="14sp"
                     android:visibility="gone"
-                    app:backgroundTint="@color/accent"
-                    app:cornerRadius="12dp" />
+                    app:backgroundTint="@color/md_secondary_container"
+                    app:icon="@drawable/ic_download"
+                    app:iconPadding="8dp"
+                    app:iconTint="@color/md_on_secondary_container" />
 
                 <!-- Uygulama seçimi -->
-                <LinearLayout
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.EMYDPI.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_card"
-                    android:orientation="vertical"
-                    android:padding="16dp">
+                    android:layout_marginTop="16dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Uygulamalar"
-                        android:textColor="@color/text_primary"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:layout_marginBottom="10dp"
-                        android:text="Diğer uygulamalar ve oyun pingi etkilenmez."
-                        android:textColor="@color/text_muted"
-                        android:textSize="12.5sp" />
-
-                    <com.google.android.material.switchmaterial.SwitchMaterial
-                        android:id="@+id/swDiscord"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/app_discord"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp" />
+                        android:orientation="vertical"
+                        android:padding="18dp">
 
-                    <com.google.android.material.switchmaterial.SwitchMaterial
-                        android:id="@+id/swRoblox"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/app_roblox"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp" />
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                    <com.google.android.material.switchmaterial.SwitchMaterial
-                        android:id="@+id/swBrowsers"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/app_browsers"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp" />
-                </LinearLayout>
+                            <FrameLayout
+                                android:layout_width="42dp"
+                                android:layout_height="42dp"
+                                android:background="@drawable/bg_icon_chip">
+
+                                <ImageView
+                                    android:layout_width="22dp"
+                                    android:layout_height="22dp"
+                                    android:layout_gravity="center"
+                                    android:contentDescription="@null"
+                                    android:tint="@color/md_primary"
+                                    app:srcCompat="@drawable/ic_apps" />
+                            </FrameLayout>
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Uygulamalar"
+                                    android:textColor="@color/md_on_surface"
+                                    android:textSize="16sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Diğer uygulamalar ve oyun pingi etkilenmez."
+                                    android:textColor="@color/md_on_surface_variant"
+                                    android:textSize="12.5sp" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <com.google.android.material.switchmaterial.SwitchMaterial
+                            android:id="@+id/swDiscord"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:minHeight="48dp"
+                            android:text="@string/app_discord"
+                            android:textColor="@color/md_on_surface"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            style="@style/Widget.EMYDPI.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="52dp"
+                            android:text="@string/app_discord_desc" />
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginStart="52dp"
+                            android:layout_marginTop="12dp"
+                            android:background="@color/md_outline_variant" />
+
+                        <com.google.android.material.switchmaterial.SwitchMaterial
+                            android:id="@+id/swRoblox"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:minHeight="48dp"
+                            android:text="@string/app_roblox"
+                            android:textColor="@color/md_on_surface"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            style="@style/Widget.EMYDPI.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="52dp"
+                            android:text="@string/app_roblox_desc" />
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginStart="52dp"
+                            android:layout_marginTop="12dp"
+                            android:background="@color/md_outline_variant" />
+
+                        <com.google.android.material.switchmaterial.SwitchMaterial
+                            android:id="@+id/swBrowsers"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:minHeight="48dp"
+                            android:text="@string/app_browsers"
+                            android:textColor="@color/md_on_surface"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            style="@style/Widget.EMYDPI.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="52dp"
+                            android:text="@string/app_browsers_desc" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
                 <!-- Özet bilgiler -->
-                <LinearLayout
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.EMYDPI.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_card"
-                    android:orientation="vertical"
-                    android:padding="16dp">
+                    android:layout_marginTop="14dp">
 
-                    <TextView
-                        android:id="@+id/txtModeFact"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Yöntem: Otomatik"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="13.5sp" />
+                        android:orientation="vertical"
+                        android:padding="16dp">
 
-                    <TextView
-                        android:id="@+id/txtDnsFact"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="DNS: Cloudflare (şifreli DoH)"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="13.5sp" />
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                    <TextView
-                        android:id="@+id/txtLastFact"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Son kayıt: Henüz kayıt yok"
-                        android:textColor="@color/text_muted"
-                        android:textSize="12.5sp" />
-                </LinearLayout>
+                            <ImageView
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:contentDescription="@null"
+                                android:tint="@color/md_primary"
+                                app:srcCompat="@drawable/ic_route" />
+
+                            <TextView
+                                android:id="@+id/txtModeFact"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:maxLines="2"
+                                android:text="Yöntem: Otomatik"
+                                android:textColor="@color/md_on_surface_variant"
+                                android:textSize="13.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <ImageView
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:contentDescription="@null"
+                                android:tint="@color/md_primary"
+                                app:srcCompat="@drawable/ic_dns" />
+
+                            <TextView
+                                android:id="@+id/txtDnsFact"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:maxLines="2"
+                                android:text="DNS: Cloudflare (şifreli DoH)"
+                                android:textColor="@color/md_on_surface_variant"
+                                android:textSize="13.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <ImageView
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:contentDescription="@null"
+                                android:tint="@color/md_primary"
+                                app:srcCompat="@drawable/ic_history" />
+
+                            <TextView
+                                android:id="@+id/txtLastFact"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:maxLines="2"
+                                android:text="Son kayıt: Henüz kayıt yok"
+                                android:textColor="@color/md_on_surface_variant"
+                                android:textSize="12.5sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
         </ScrollView>
 
@@ -224,85 +400,114 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical"
-            android:padding="16dp"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="16dp"
             android:visibility="gone">
 
             <TextView
+                style="@style/Widget.EMYDPI.PageTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Bağlantı testi"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:text="Bağlantı testi" />
 
-            <TextView
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.EMYDPI.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="9 şifreli DNS, 19 DPI yöntemi ve Discord/Roblox uç noktalarını hattında dener."
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
+                android:layout_marginTop="12dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnRunTest"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Testi başlat"
-                    android:textAllCaps="false"
-                    app:backgroundTint="@color/accent"
-                    app:cornerRadius="10dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnCopyReport"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:enabled="false"
-                    android:text="Kopyala"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    app:cornerRadius="10dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnIssue"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:enabled="false"
-                    android:text="Bildir"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    app:cornerRadius="10dp" />
-            </LinearLayout>
-
-            <ScrollView
-                android:id="@+id/scrollTest"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginTop="12dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_card"
-                android:padding="12dp">
-
-                <TextView
-                    android:id="@+id/txtTestOutput"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:lineSpacingExtra="4dp"
-                    android:text="Testi başlatmak için yukarıdaki butona dokun."
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12.5sp" />
-            </ScrollView>
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:lineSpacingExtra="3dp"
+                        android:text="9 şifreli DNS, 19 DPI yöntemi ve Discord/Roblox uç noktalarını hattında dener."
+                        android:textColor="@color/md_on_surface_variant"
+                        android:textSize="13.5sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnRunTest"
+                            style="@style/Widget.EMYDPI.Button.Primary"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:text="Testi başlat"
+                            android:textColor="@color/md_on_primary"
+                            android:textSize="14sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/md_primary"
+                            app:icon="@drawable/ic_nav_test"
+                            app:iconPadding="8dp"
+                            app:iconTint="@color/md_on_primary" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnCopyReport"
+                            style="@style/Widget.EMYDPI.Button.Outlined"
+                            android:layout_width="wrap_content"
+                            android:layout_height="48dp"
+                            android:layout_marginStart="8dp"
+                            android:enabled="false"
+                            android:text="Kopyala"
+                            android:textColor="@color/md_primary"
+                            android:textSize="13sp"
+                            app:icon="@drawable/ic_copy"
+                            app:iconPadding="6dp"
+                            app:iconTint="@color/md_primary" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnIssue"
+                            style="@style/Widget.EMYDPI.Button.Outlined"
+                            android:layout_width="wrap_content"
+                            android:layout_height="48dp"
+                            android:layout_marginStart="8dp"
+                            android:enabled="false"
+                            android:text="Bildir"
+                            android:textColor="@color/md_primary"
+                            android:textSize="13sp"
+                            app:icon="@drawable/ic_flag"
+                            app:iconPadding="6dp"
+                            app:iconTint="@color/md_primary" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.EMYDPI.Card.Output"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="14dp"
+                android:layout_weight="1">
+
+                <ScrollView
+                    android:id="@+id/scrollTest"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fillViewport="true">
+
+                    <TextView
+                        android:id="@+id/txtTestOutput"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:lineSpacingExtra="5dp"
+                        android:padding="16dp"
+                        android:text="Testi başlatmak için yukarıdaki butona dokun."
+                        android:textColor="@color/md_on_surface_variant"
+                        android:textSize="12.5sp" />
+                </ScrollView>
+            </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
         <!-- 3. GÜNLÜK -->
@@ -311,7 +516,9 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical"
-            android:padding="16dp"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="16dp"
             android:visibility="gone">
 
             <LinearLayout
@@ -321,57 +528,61 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    style="@style/Widget.EMYDPI.PageTitle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Günlük"
-                    android:textColor="@color/text_primary"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
+                    android:text="Günlük" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnLogFilter"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/Widget.EMYDPI.Button.Tonal"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_height="40dp"
                     android:text="Sadece sorunlar"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
+                    android:textColor="@color/md_on_secondary_container"
                     android:textSize="12sp"
-                    app:cornerRadius="10dp" />
+                    app:backgroundTint="@color/md_secondary_container" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnLogCopy"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/Widget.EMYDPI.Button.Outlined"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="8dp"
                     android:text="Kopyala"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
+                    android:textColor="@color/md_primary"
                     android:textSize="12sp"
-                    app:cornerRadius="10dp" />
+                    app:icon="@drawable/ic_copy"
+                    app:iconPadding="6dp"
+                    app:iconTint="@color/md_primary" />
             </LinearLayout>
 
-            <ScrollView
-                android:id="@+id/scrollLog"
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.EMYDPI.Card.Output"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_marginTop="10dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_card"
-                android:padding="12dp">
+                android:layout_marginTop="12dp"
+                android:layout_weight="1">
 
-                <TextView
-                    android:id="@+id/txtLogOutput"
+                <ScrollView
+                    android:id="@+id/scrollLog"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:lineSpacingExtra="4dp"
-                    android:text="EMYDPI çalıştıkça bağlantılar burada görünür."
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
-            </ScrollView>
+                    android:layout_height="match_parent"
+                    android:fillViewport="true">
+
+                    <TextView
+                        android:id="@+id/txtLogOutput"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:lineSpacingExtra="5dp"
+                        android:padding="16dp"
+                        android:text="EMYDPI çalıştıkça bağlantılar burada görünür."
+                        android:textColor="@color/md_on_surface_variant"
+                        android:textSize="12sp" />
+                </ScrollView>
+            </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
         <!-- 4. AYARLAR -->
@@ -379,162 +590,220 @@
             android:id="@+id/pageSettings"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:fillViewport="true"
             android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingHorizontal="16dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="24dp">
 
                 <TextView
+                    style="@style/Widget.EMYDPI.PageTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Ayarlar"
-                    android:textColor="@color/text_primary"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
+                    android:text="Ayarlar" />
 
                 <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:text="Otomatik çalışma"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/swAutoStart"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:minHeight="48dp"
-                    android:text="Telefon açılınca başlat"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnBattery"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Pil kısıtlamasını kaldır"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    app:cornerRadius="10dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAddTile"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Bildirim paneline düğme ekle"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    app:cornerRadius="10dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnVpnSettings"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Telefonun VPN ayarları"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    app:cornerRadius="10dp" />
-
-                <TextView
-                    android:layout_width="match_parent"
+                    style="@style/Widget.EMYDPI.SectionLabel"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
-                    android:text="Bağlantı"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:text="OTOMATİK ÇALIŞMA" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnDns"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.EMYDPI.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="DNS tercihi"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    app:cornerRadius="10dp" />
+                    android:layout_marginTop="8dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <com.google.android.material.switchmaterial.SwitchMaterial
+                            android:id="@+id/swAutoStart"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:text="Telefon açılınca başlat"
+                            android:textColor="@color/md_on_surface"
+                            android:textSize="14.5sp" />
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginVertical="10dp"
+                            android:background="@color/md_outline_variant" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnBattery"
+                            style="@style/Widget.EMYDPI.Button.Outlined"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:text="Pil kısıtlamasını kaldır"
+                            android:textColor="@color/md_primary"
+                            android:textSize="14sp"
+                            app:icon="@drawable/ic_battery"
+                            app:iconPadding="8dp"
+                            app:iconTint="@color/md_primary" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnAddTile"
+                            style="@style/Widget.EMYDPI.Button.Outlined"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:layout_marginTop="10dp"
+                            android:text="Bildirim paneline düğme ekle"
+                            android:textColor="@color/md_primary"
+                            android:textSize="14sp"
+                            app:icon="@drawable/ic_tile"
+                            app:iconPadding="8dp"
+                            app:iconTint="@color/md_primary" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnVpnSettings"
+                            style="@style/Widget.EMYDPI.Button.Outlined"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:layout_marginTop="10dp"
+                            android:text="Telefonun VPN ayarları"
+                            android:textColor="@color/md_primary"
+                            android:textSize="14sp"
+                            app:icon="@drawable/ic_shield"
+                            app:iconPadding="8dp"
+                            app:iconTint="@color/md_primary" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
                 <TextView
+                    style="@style/Widget.EMYDPI.SectionLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Yöntemi Otomatik'te bırak. Elle seçim yalnızca sorun gidermek içindir."
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
+                    android:layout_marginTop="20dp"
+                    android:text="BAĞLANTI" />
 
-                <RadioGroup
-                    android:id="@+id/rgModes"
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.EMYDPI.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/bg_card"
-                    android:padding="10dp" />
+                    android:layout_marginTop="8dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnDns"
+                            style="@style/Widget.EMYDPI.Button.Outlined"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:text="DNS tercihi"
+                            android:textColor="@color/md_primary"
+                            android:textSize="14sp"
+                            app:icon="@drawable/ic_dns"
+                            app:iconPadding="8dp"
+                            app:iconTint="@color/md_primary" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:layout_marginBottom="2dp"
+                            android:text="Yöntemi Otomatik'te bırak. Elle seçim yalnızca sorun gidermek içindir."
+                            android:textColor="@color/md_on_surface_variant"
+                            android:textSize="13sp" />
+
+                        <RadioGroup
+                            android:id="@+id/rgModes"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:paddingHorizontal="6dp"
+                            android:paddingVertical="4dp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
                 <TextView
+                    style="@style/Widget.EMYDPI.SectionLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
-                    android:text="Güncelleme"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:layout_marginTop="20dp"
+                    android:text="GÜNCELLEME" />
 
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/swUpdateNotice"
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.EMYDPI.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:minHeight="48dp"
-                    android:text="Yeni sürüm çıkınca haber ver"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
+                    android:layout_marginTop="8dp">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnCheckUpdate"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Yeni sürüm var mı?"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    app:cornerRadius="10dp" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="14dp">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnGithub"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="GitHub: github.com/yigitislamoglu/EMYDPI"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    app:cornerRadius="10dp" />
+                        <com.google.android.material.switchmaterial.SwitchMaterial
+                            android:id="@+id/swUpdateNotice"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:text="Yeni sürüm çıkınca haber ver"
+                            android:textColor="@color/md_on_surface"
+                            android:textSize="14.5sp" />
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginVertical="10dp"
+                            android:background="@color/md_outline_variant" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnCheckUpdate"
+                            style="@style/Widget.EMYDPI.Button.Outlined"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:text="Yeni sürüm var mı?"
+                            android:textColor="@color/md_primary"
+                            android:textSize="14sp"
+                            app:icon="@drawable/ic_refresh"
+                            app:iconPadding="8dp"
+                            app:iconTint="@color/md_primary" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnGithub"
+                            style="@style/Widget.EMYDPI.Button.Tonal"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:layout_marginTop="10dp"
+                            android:text="GitHub: github.com/yigitislamoglu/EMYDPI"
+                            android:textColor="@color/md_on_secondary_container"
+                            android:textSize="13sp"
+                            app:backgroundTint="@color/md_secondary_container"
+                            app:icon="@drawable/ic_external"
+                            app:iconPadding="8dp"
+                            app:iconTint="@color/md_on_secondary_container" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
         </ScrollView>
     </FrameLayout>
 
-    <!-- Alt menü -->
+    <!-- Alt menü (M3 Navigation Bar) -->
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/bg_card"
-        app:itemIconTint="@color/text_primary"
-        app:itemTextColor="@color/text_primary"
+        android:background="@color/md_surface_container"
+        app:itemIconTint="@color/nav_item_color"
+        app:itemTextColor="@color/nav_item_color"
         app:labelVisibilityMode="labeled"
         app:menu="@menu/bottom_nav" />
 </LinearLayout>

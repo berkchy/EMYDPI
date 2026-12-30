@@ -33,7 +33,9 @@ Adım adım anlatım ve sorun çözümleri: **[Kurulum rehberi](KURULUM.md)**
 
 ## Kaynaktan derleme
 
-JDK 17, Android SDK 35 ve Gradle 8.11.1 gerekir.
+JDK 17, Android SDK 36 ve Gradle 8.13 gerekir.
+
+**Tasarım:** Material 3 (mavi şema; açık/koyu tema sistemle değişir), Android 16 (API 36) hedefiyle kenardan kenara yerleşim, uyarlanabilir uygulama simgesi ve sistem açılış ekranı.
 
 ```bash
 cd android

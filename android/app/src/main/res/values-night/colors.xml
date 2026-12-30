@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 mavi renk şeması (koyu tema) + eski isimlere eşlenen takma adlar -->
+<resources>
+    <color name="md_primary">#A0C9FF</color>
+    <color name="md_on_primary">#00325B</color>
+    <color name="md_primary_container">#004786</color>
+    <color name="md_on_primary_container">#D1E4FF</color>
+    <color name="md_secondary">#BFC8DA</color>
+    <color name="md_on_secondary">#283141</color>
+    <color name="md_secondary_container">#3E4858</color>
+    <color name="md_on_secondary_container">#D7E3F7</color>
+    <color name="md_tertiary">#8FD0CB</color>
+    <color name="md_on_tertiary">#003735</color>
+    <color name="md_tertiary_container">#005150</color>
+    <color name="md_on_tertiary_container">#C4E7E5</color>
+    <color name="md_error">#FFB4AB</color>
+    <color name="md_on_error">#690005</color>
+    <color name="md_error_container">#93000A</color>
+    <color name="md_on_error_container">#FFDAD6</color>
+    <color name="md_surface">#101419</color>
+    <color name="md_on_surface">#E2E2E6</color>
+    <color name="md_surface_variant">#42474E</color>
+    <color name="md_on_surface_variant">#C2C6DC</color>
+    <color name="md_surface_container_lowest">#0A0E14</color>
+    <color name="md_surface_container_low">#171C24</color>
+    <color name="md_surface_container">#1C212B</color>
+    <color name="md_surface_container_high">#262B36</color>
+    <color name="md_surface_container_highest">#31363F</color>
+    <color name="md_outline">#8C9199</color>
+    <color name="md_outline_variant">#42474E</color>
+    <color name="md_inverse_surface">#E2E2E6</color>
+    <color name="md_inverse_on_surface">#191C20</color>
+    <color name="md_inverse_primary">#0061A4</color>
+
+    <!-- Eski isimler (kod/layout uyumu için tutulur) -->
+    <color name="bg_root">@color/md_surface</color>
+    <color name="bg_card">@color/md_surface_container_low</color>
+    <color name="bg_card_border">@color/md_outline_variant</color>
+    <color name="accent">@color/md_primary</color>
+    <color name="accent_dark">#004786</color>
+    <color name="ok_green">#57C785</color>
+    <color name="ok_text">#57C785</color>
+    <color name="bad_red">#FF5449</color>
+    <color name="bad_text">#FFB4AB</color>
+    <color name="text_primary">@color/md_on_surface</color>
+    <color name="text_secondary">@color/md_on_surface_variant</color>
+    <color name="text_muted">@color/md_outline</color>
+</resources>

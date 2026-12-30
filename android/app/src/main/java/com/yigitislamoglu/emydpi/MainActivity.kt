@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.net.VpnService
@@ -22,6 +23,8 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -99,6 +102,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        setupInsets()
 
         findViewById<TextView>(R.id.txtVersion).text = "v${EmyState.VERSION}"
 
@@ -232,6 +236,27 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
     }
 
+    // Android 15/16 kenardan kenara: durum ve gezinme çubuğu boşluklarını uygula.
+    private fun setupInsets() {
+        val root = findViewById<View>(R.id.mainRoot)
+        val topBar = findViewById<View>(R.id.topBar)
+        val nav = findViewById<View>(R.id.bottomNav)
+        val topL = topBar.paddingLeft
+        val topT = topBar.paddingTop
+        val topR = topBar.paddingRight
+        val topB = topBar.paddingBottom
+        val navL = nav.paddingLeft
+        val navT = nav.paddingTop
+        val navR = nav.paddingRight
+        val navB = nav.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            topBar.setPadding(topL, topT + bars.top, topR, topB)
+            nav.setPadding(navL, navT, navR, navB + bars.bottom)
+            insets
+        }
+    }
+
     private fun launchVpnService() {
         val intent = Intent(this, EmyVpnService::class.java).setAction(EmyVpnService.ACTION_START)
         ContextCompat.startForegroundService(this, intent)
@@ -358,7 +383,8 @@ class MainActivity : AppCompatActivity() {
                 text = "$title — $desc"
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
                 textSize = 13.5f
-                setPadding(8, 18, 8, 18)
+                setPadding(8, 12, 8, 12)
+                minHeight = (52 * resources.displayMetrics.density).toInt()
                 tag = key
                 id = View.generateViewId()
             }
@@ -412,7 +438,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshUi() {
         val on = EmyState.running
-        statusDot.setBackgroundColor(
+        statusDot.backgroundTintList = ColorStateList.valueOf(
             ContextCompat.getColor(this, if (on) R.color.ok_green else R.color.text_muted)
         )
         val error = EmyState.lastError
@@ -425,7 +451,7 @@ class MainActivity : AppCompatActivity() {
             "Başlat'a dokun; yalnızca seçtiğin uygulamalar yerel DPI/DNS atlatmadan geçer."
         }
         btnToggleVpn.text = if (on) "Durdur" else "Başlat"
-        btnToggleVpn.setBackgroundColor(
+        btnToggleVpn.backgroundTintList = ColorStateList.valueOf(
             ContextCompat.getColor(this, if (on) R.color.bad_red else R.color.accent)
         )
 
