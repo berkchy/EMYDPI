@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Material 3 (açık) — mavi şema. Koyu karşılık values-night/themes.xml içinde. -->
+    <!-- Material 3 (açık) — yakut/gül/bronz şema. Koyu karşılık values-night/themes.xml içinde. -->
     <style name="Theme.EMYDPI" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/md_primary</item>
         <item name="colorOnPrimary">@color/md_on_primary</item>

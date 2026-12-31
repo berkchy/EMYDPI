@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- M3 switch pisti: açıkken primary, kapalıyken karttan ayrışan outlineVariant (pill görünür kalsın) -->
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="@color/md_primary" android:state_checked="true" />
-    <item android:color="@color/md_on_surface_variant" android:state_enabled="false" />
-    <item android:color="@color/md_outline_variant" />
-</selector>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Material 3 (koyu) — mavi şema -->
+    <!-- Material 3 (koyu) — yakut/gül/bronz şema -->
     <style name="Theme.EMYDPI" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/md_primary</item>
         <item name="colorOnPrimary">@color/md_on_primary</item>

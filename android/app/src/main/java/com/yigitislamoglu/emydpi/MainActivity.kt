@@ -37,7 +37,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
-import com.google.android.material.switchmaterial.SwitchMaterial
+import com.google.android.material.materialswitch.MaterialSwitch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -53,9 +53,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var txtStatusTitle: TextView
     private lateinit var txtStatusSub: TextView
     private lateinit var btnToggleVpn: MaterialButton
-    private lateinit var swDiscord: SwitchMaterial
-    private lateinit var swRoblox: SwitchMaterial
-    private lateinit var swBrowsers: SwitchMaterial
+    private lateinit var swDiscord: MaterialSwitch
+    private lateinit var swRoblox: MaterialSwitch
+    private lateinit var swBrowsers: MaterialSwitch
     private lateinit var txtModeFact: TextView
     private lateinit var txtDnsFact: TextView
     private lateinit var txtLastFact: TextView
@@ -71,7 +71,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var txtLogOutput: TextView
     private lateinit var scrollLog: ScrollView
 
-    private lateinit var swAutoStart: SwitchMaterial
+    private lateinit var swAutoStart: MaterialSwitch
     private lateinit var btnBattery: MaterialButton
     private lateinit var btnUpdate: MaterialButton
     private var downloadingUpdate = false

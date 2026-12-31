@@ -280,14 +280,12 @@
                                     android:text="@string/app_discord_desc" />
                             </LinearLayout>
 
-                            <com.google.android.material.switchmaterial.SwitchMaterial
+                            <com.google.android.material.materialswitch.MaterialSwitch
                                 android:id="@+id/swDiscord"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:minHeight="48dp"
-                                app:thumbTint="@color/switch_thumb"
-                                app:trackTint="@color/switch_track"
-                                app:useMaterialThemeColors="false" />
+                                app:thumbIcon="@drawable/ic_thumb_state" />
                         </LinearLayout>
 
                         <View
@@ -341,14 +339,12 @@
                                     android:text="@string/app_roblox_desc" />
                             </LinearLayout>
 
-                            <com.google.android.material.switchmaterial.SwitchMaterial
+                            <com.google.android.material.materialswitch.MaterialSwitch
                                 android:id="@+id/swRoblox"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:minHeight="48dp"
-                                app:thumbTint="@color/switch_thumb"
-                                app:trackTint="@color/switch_track"
-                                app:useMaterialThemeColors="false" />
+                                app:thumbIcon="@drawable/ic_thumb_state" />
                         </LinearLayout>
 
                         <View
@@ -403,14 +399,12 @@
                                     android:text="@string/app_browsers_desc" />
                             </LinearLayout>
 
-                            <com.google.android.material.switchmaterial.SwitchMaterial
+                            <com.google.android.material.materialswitch.MaterialSwitch
                                 android:id="@+id/swBrowsers"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:minHeight="48dp"
-                                app:thumbTint="@color/switch_thumb"
-                                app:trackTint="@color/switch_track"
-                                app:useMaterialThemeColors="false" />
+                                app:thumbIcon="@drawable/ic_thumb_state" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -782,12 +776,10 @@
                         android:paddingHorizontal="20dp"
                             android:paddingVertical="16dp">
 
-                        <com.google.android.material.switchmaterial.SwitchMaterial
+                        <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/swAutoStart"
                             android:fontFamily="@font/googlesans_medium"
-                            app:thumbTint="@color/switch_thumb"
-                            app:trackTint="@color/switch_track"
-                            app:useMaterialThemeColors="false"
+                            app:thumbIcon="@drawable/ic_thumb_state"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="48dp"
