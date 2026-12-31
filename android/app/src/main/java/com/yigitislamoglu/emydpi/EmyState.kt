@@ -7,7 +7,7 @@ import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 
 object EmyState {
-    const val VERSION = "3.2.3"
+    const val VERSION = "3.2.4"
     const val STATE_VERSION = "v9:"
 
     @Volatile var running: Boolean = false

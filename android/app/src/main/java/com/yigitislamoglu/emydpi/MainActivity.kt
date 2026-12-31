@@ -516,10 +516,11 @@ class MainActivity : AppCompatActivity() {
         val labels = entries.map { (_, title, desc) -> "$title — $desc" }
         dd.setAdapter(ArrayAdapter(this, R.layout.item_dropdown, labels))
         val curIndex = entries.indexOfFirst { it.first == EmyPrefs.getMode(this) }.coerceAtLeast(0)
-        dd.setText(labels[curIndex], false)
+        // Alan içinde yalnızca kısa başlık görünür; uzun açıklama yalnızca menü öğesinde
+        dd.setText(entries[curIndex].second, false)
         dd.setOnItemClickListener { _, _, position, _ ->
             val chosen = entries[position].first
-            dd.setText(labels[position], false)
+            dd.setText(entries[position].second, false)
             if (chosen != EmyPrefs.getMode(this)) {
                 EmyPrefs.setMode(this, chosen)
                 Toast.makeText(this, "Yöntem: $chosen", Toast.LENGTH_SHORT).show()
