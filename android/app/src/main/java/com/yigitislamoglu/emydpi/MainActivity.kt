@@ -67,6 +67,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swAutoStart: SwitchMaterial
     private lateinit var btnBattery: MaterialButton
     private lateinit var btnUpdate: MaterialButton
+    private lateinit var btnCheckUpdate: MaterialButton
+    private lateinit var txtUpdateStatus: TextView
+    private lateinit var txtUpdateSub: TextView
+    private lateinit var progressUpdate: com.google.android.material.progressindicator.LinearProgressIndicator
+    private var downloadingUpdate = false
+    private var downloadedApk: java.io.File? = null
+    private var pendingRelease: UpdateCheck.Release? = null
 
     private var logOnlyBad = false
     private var lastReport = ""
@@ -182,7 +189,7 @@ class MainActivity : AppCompatActivity() {
         btnIssue.setOnClickListener {
             if (lastReport.isNotEmpty()) copyClipboard("EMYDPI Rapor", lastReport)
             Toast.makeText(this, "Rapor kopyalandı, GitHub açılıyor...", Toast.LENGTH_SHORT).show()
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/yigitislamoglu/EMYDPI/issues/new?template=baglanti-sorunu.yml")))
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/berkchy/EMYDPI/issues/new?template=baglanti-sorunu.yml")))
         }
 
         btnLogFilter.setOnClickListener {
@@ -197,7 +204,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<MaterialButton>(R.id.btnGithub).setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/yigitislamoglu/EMYDPI")))
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/berkchy/EMYDPI")))
         }
 
         val nav = findViewById<BottomNavigationView>(R.id.bottomNav)
@@ -337,7 +344,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupUpdates() {
         btnUpdate = findViewById(R.id.btnUpdate)
-        btnUpdate.setOnClickListener { UpdateCheck.available(this)?.let { openDownload(it) } }
+        btnUpdate.setOnClickListener {
+            val rel = UpdateCheck.available(this) ?: return@setOnClickListener
+            pendingRelease = rel
+            findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.nav_settings
+            startUpdateDownload(rel)
+        }
+        txtUpdateStatus = findViewById(R.id.txtUpdateStatus)
+        txtUpdateSub = findViewById(R.id.txtUpdateSub)
+        progressUpdate = findViewById(R.id.progressUpdate)
+        btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
 
         val sw = findViewById<SwitchMaterial>(R.id.swUpdateNotice)
         sw.isChecked = EmyPrefs.isUpdateNotice(this)
@@ -346,34 +362,152 @@ class MainActivity : AppCompatActivity() {
             if (checked) askNotifications()
         }
 
-        val btn = findViewById<MaterialButton>(R.id.btnCheckUpdate)
-        btn.setOnClickListener {
-            btn.isEnabled = false
-            // Arka planda zaten bir kontrol sürüyorsa sonuç gelmez; düğme kilitli kalmasın.
-            btn.postDelayed({ btn.isEnabled = true }, 15_000)
-            UpdateCheck.check(this, force = true) { ok ->
-                runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
-                    btn.isEnabled = true
-                    val rel = UpdateCheck.available(this)
-                    when {
-                        !ok -> Toast.makeText(this, "Şu an kontrol edilemedi. İnternetini kontrol edip tekrar dene.", Toast.LENGTH_LONG).show()
-                        rel == null -> Toast.makeText(this, "En güncel sürümü kullanıyorsun.", Toast.LENGTH_SHORT).show()
-                        else -> MaterialAlertDialogBuilder(this)
-                            .setTitle("EMYDPI ${rel.name} çıktı")
-                            .setMessage("Dosya inince aç ve Güncelle'ye dokun. Ayarların korunur.")
-                            .setPositiveButton("İndir") { _, _ -> openDownload(rel) }
-                            .setNegativeButton("Sonra", null)
-                            .show()
-                    }
+        btnCheckUpdate.setOnClickListener {
+            when {
+                downloadingUpdate -> Unit
+                downloadedApk?.exists() == true -> installDownloaded()
+                else -> UpdateCheck.available(this)?.let { pendingRelease = it; startUpdateDownload(it) }
+                    ?: checkForUpdate()
+            }
+        }
+        refreshUpdateCard()
+    }
+
+    private fun checkForUpdate() {
+        val btn = btnCheckUpdate
+        btn.isEnabled = false
+        btn.text = "Kontrol ediliyor..."
+        progressUpdate.visibility = View.VISIBLE
+        progressUpdate.isIndeterminate = true
+        // Arka planda zaten bir kontrol sürüyorsa sonuç gelmez; kilitli kalmasın.
+        btn.postDelayed({
+            if (!downloadingUpdate) {
+                btn.isEnabled = true
+                progressUpdate.visibility = View.GONE
+                refreshUpdateCard()
+            }
+        }, 15_000)
+        UpdateCheck.check(this, force = true) { ok ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                btn.isEnabled = true
+                progressUpdate.visibility = View.GONE
+                pendingRelease = UpdateCheck.available(this)
+                refreshUpdateCard()
+                if (!ok) {
+                    txtUpdateSub.text = "Kontrol edilemedi. İnternetini kontrol edip tekrar dene."
+                    Toast.makeText(this, "Şu an kontrol edilemedi.", Toast.LENGTH_LONG).show()
+                } else if (pendingRelease == null) {
+                    Toast.makeText(this, "En güncel sürümü kullanıyorsun.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
     }
 
-    private fun openDownload(rel: UpdateCheck.Release) {
-        runCatching { startActivity(UpdateCheck.downloadIntent(rel)) }
-            .onFailure { Toast.makeText(this, "İndirme sayfasını açacak bir tarayıcı bulunamadı.", Toast.LENGTH_LONG).show() }
+    private fun startUpdateDownload(rel: UpdateCheck.Release) {
+        if (downloadingUpdate) return
+        downloadingUpdate = true
+        pendingRelease = rel
+        downloadedApk = null
+        progressUpdate.visibility = View.VISIBLE
+        progressUpdate.isIndeterminate = false
+        progressUpdate.progress = 0
+        txtUpdateStatus.text = "Yeni sürüm indiriliyor"
+        txtUpdateSub.text = "v${rel.name} paketi indiriliyor..."
+        btnCheckUpdate.isEnabled = false
+        btnCheckUpdate.text = "İndiriliyor... %0"
+        UpdateCheck.downloadApk(this, rel,
+            onProgress = { p ->
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        progressUpdate.progress = p
+                        btnCheckUpdate.text = "İndiriliyor... %$p"
+                        txtUpdateSub.text = "v${rel.name} indiriliyor · %$p"
+                    }
+                }
+            },
+            onDone = { file ->
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    downloadingUpdate = false
+                    downloadedApk = file
+                    progressUpdate.visibility = View.GONE
+                    btnCheckUpdate.isEnabled = true
+                    refreshUpdateCard()
+                    installDownloaded()
+                }
+            },
+            onError = { msg ->
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    downloadingUpdate = false
+                    progressUpdate.visibility = View.GONE
+                    btnCheckUpdate.isEnabled = true
+                    refreshUpdateCard()
+                    txtUpdateSub.text = "İndirilemedi: $msg"
+                    Toast.makeText(this, "Güncelleme indirilemedi.", Toast.LENGTH_LONG).show()
+                }
+            })
+    }
+
+    private fun installDownloaded() {
+        val f = downloadedApk ?: return
+        if (!f.exists()) {
+            downloadedApk = null
+            refreshUpdateCard()
+            return
+        }
+        if (UpdateCheck.canInstall(this)) {
+            runCatching { startActivity(UpdateCheck.installerIntent(this, f)) }
+                .onFailure { Toast.makeText(this, "Kurulum ekranı açılamadı.", Toast.LENGTH_LONG).show() }
+        } else {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Kuruluma izin ver")
+                .setMessage("Güncellemeyi kurabilmek için EMYDPI'ya \"bilinmeyen kaynakları yükleme\" izni vermen gerekiyor. Açılan ekranda izin verip geri dön, sonra tekrar \"Şimdi güncelle\"ye dokun.")
+                .setPositiveButton("İzin ekranını aç") { _, _ ->
+                    runCatching { startActivity(UpdateCheck.installPermissionIntent(this)) }
+                }
+                .setNegativeButton("Vazgeç", null)
+                .show()
+        }
+    }
+
+    private fun refreshUpdateCard() {
+        if (!::txtUpdateStatus.isInitialized || !::btnCheckUpdate.isInitialized) return
+        if (downloadingUpdate) return
+        val primary = ContextCompat.getColor(this, R.color.md_primary)
+        val onPrimary = ContextCompat.getColor(this, R.color.md_on_primary)
+        val rel = pendingRelease ?: UpdateCheck.available(this)
+        val downloaded = downloadedApk?.exists() == true
+        if (rel != null) {
+            txtUpdateStatus.text = if (downloaded) "Yeni sürüm hazır: v${rel.name}" else "Yeni sürüm var: v${rel.name}"
+            txtUpdateSub.text = if (downloaded) {
+                "Kurmak için butona dokun. Ayarların korunur."
+            } else {
+                "v${EmyState.VERSION} kullanıyorsun. İndirip kurmak için dokun."
+            }
+            btnCheckUpdate.text = "Şimdi güncelle"
+            btnCheckUpdate.icon = ContextCompat.getDrawable(this, R.drawable.ic_download)
+            btnCheckUpdate.backgroundTintList = ColorStateList.valueOf(primary)
+            btnCheckUpdate.setTextColor(onPrimary)
+            btnCheckUpdate.iconTintList = ColorStateList.valueOf(onPrimary)
+            btnCheckUpdate.setStrokeColor(ColorStateList.valueOf(primary))
+        } else {
+            txtUpdateStatus.text = "Güncelsiniz"
+            val last = EmyPrefs.getLastUpdateCheck(this)
+            txtUpdateSub.text = if (last > 0) {
+                val whenStr = SimpleDateFormat("d MMM HH:mm", Locale("tr")).format(Date(last))
+                "v${EmyState.VERSION} kullanıyorsun · Son kontrol: $whenStr"
+            } else {
+                "v${EmyState.VERSION} kullanıyorsun"
+            }
+            btnCheckUpdate.text = "Yeni sürüm var mı?"
+            btnCheckUpdate.icon = ContextCompat.getDrawable(this, R.drawable.ic_refresh)
+            btnCheckUpdate.backgroundTintList = null
+            btnCheckUpdate.setTextColor(primary)
+            btnCheckUpdate.iconTintList = ColorStateList.valueOf(primary)
+            btnCheckUpdate.setStrokeColor(ColorStateList.valueOf(primary))
+        }
     }
 
     private fun setupModes() {
@@ -468,6 +602,7 @@ class MainActivity : AppCompatActivity() {
         txtDnsFact.text = "DNS: ${EmyState.activeDnsName}"
         val last = EmyLog.snapshot().lastOrNull()
         txtLastFact.text = if (last != null) "Son kayıt: ${last.time} ${last.line}" else "Son kayıt: Henüz kayıt yok"
+        refreshUpdateCard()
     }
 
     private fun refreshLog() {

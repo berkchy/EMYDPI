@@ -897,6 +897,63 @@
                         android:paddingHorizontal="20dp"
                             android:paddingVertical="16dp">
 
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <FrameLayout
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:background="@drawable/bg_icon_chip">
+
+                                <ImageView
+                                    android:layout_width="20dp"
+                                    android:layout_height="20dp"
+                                    android:layout_gravity="center"
+                                    android:contentDescription="@null"
+                                    android:tint="@color/md_on_secondary_container"
+                                    app:srcCompat="@drawable/ic_download" />
+                            </FrameLayout>
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:id="@+id/txtUpdateStatus"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="@font/googlesans_medium"
+                                    android:text="Güncelsiniz"
+                                    android:textColor="@color/md_on_surface"
+                                    android:textSize="15sp" />
+
+                                <TextView
+                                    android:id="@+id/txtUpdateSub"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:fontFamily="@font/googlesans_regular"
+                                    android:text="v3.2.0 kullanıyorsun"
+                                    android:textColor="@color/md_on_surface_variant"
+                                    android:textSize="12.5sp" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <com.google.android.material.progressindicator.LinearProgressIndicator
+                            android:id="@+id/progressUpdate"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:visibility="gone"
+                            app:indicatorColor="?attr/colorPrimary"
+                            app:trackColor="@color/md_surface_container_highest" />
+
                         <com.google.android.material.switchmaterial.SwitchMaterial
                             android:id="@+id/swUpdateNotice"
                             android:fontFamily="@font/googlesans_medium"
@@ -932,7 +989,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
                             android:layout_marginTop="10dp"
-                            android:text="GitHub: github.com/yigitislamoglu/EMYDPI"
+                            android:text="GitHub: github.com/berkchy/EMYDPI"
                             android:textColor="@color/md_on_secondary_container"
                             android:textSize="13sp"
                             app:backgroundTint="@color/md_secondary_container"

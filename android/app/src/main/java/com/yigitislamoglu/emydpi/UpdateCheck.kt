@@ -6,9 +6,13 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import androidx.core.content.FileProvider
 import org.json.JSONObject
+import java.io.File
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -19,7 +23,7 @@ import javax.net.ssl.HttpsURLConnection
  * Dosyadan yalnızca sürüm numarası alınır; indirme adresi burada, sabit depodan oluşturulur.
  */
 object UpdateCheck {
-    private const val REPO = "yigitislamoglu/EMYDPI"
+    private const val REPO = "berkchy/EMYDPI"
     private const val CHANNEL_ID = "emydpi_update"
     private const val NOTIF_ID = 1003
     private val INTERVAL_MS = TimeUnit.HOURS.toMillis(12)
@@ -112,6 +116,104 @@ object UpdateCheck {
 
     fun downloadIntent(rel: Release): Intent =
         Intent(Intent.ACTION_VIEW, Uri.parse(rel.apkUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    // APK indirme (ilerleme + SHA256 doğrulama) ve native kurulum ekranı
+
+    private val dlExec = Executors.newSingleThreadExecutor { r -> Thread(r, "emydpi-download").apply { isDaemon = true } }
+    private val dlBusy = AtomicBoolean(false)
+
+    fun apkFile(ctx: Context, rel: Release): File =
+        File(File(ctx.cacheDir, "updates").apply { mkdirs() }, "EMYDPI-${rel.name}.apk")
+
+    private fun sha256Of(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { ins ->
+            val buf = ByteArray(8192)
+            while (true) {
+                val n = ins.read(buf)
+                if (n <= 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** APK'yı indirir, .sha256 yan dosyasıyla doğrular. Çağrılar arka planda yapılır. */
+    fun downloadApk(
+        context: Context,
+        rel: Release,
+        onProgress: (Int) -> Unit,
+        onDone: (File) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (!dlBusy.compareAndSet(false, true)) return
+        val ctx = context.applicationContext
+        dlExec.execute {
+            var out: File? = null
+            try {
+                val f = apkFile(ctx, rel)
+                out = f
+                val conn = (URL(rel.apkUrl).openConnection() as HttpsURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 60_000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "EMYDPI-Android")
+                }
+                if (conn.responseCode !in 200..299) throw IllegalStateException("HTTP ${conn.responseCode}")
+                val total = conn.contentLengthLong
+                var sum = 0L
+                conn.inputStream.use { ins ->
+                    f.outputStream().use { os ->
+                        val buf = ByteArray(8192)
+                        while (true) {
+                            val n = ins.read(buf)
+                            if (n <= 0) break
+                            os.write(buf, 0, n)
+                            sum += n
+                            if (total > 0) onProgress(((sum * 100) / total).toInt())
+                        }
+                    }
+                }
+                // SHA256 yan dosyası varsa doğrula (yoksa indirmeyi kabul et)
+                val expected = runCatching {
+                    val c = (URL(rel.apkUrl + ".sha256").openConnection() as HttpsURLConnection).apply {
+                        connectTimeout = 15_000
+                        readTimeout = 15_000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "EMYDPI-Android")
+                    }
+                    if (c.responseCode in 200..299) c.inputStream.bufferedReader().readText().trim().split(Regex("\\s+")).firstOrNull() else null
+                }.getOrNull()
+                if (!expected.isNullOrBlank() && expected.lowercase() != sha256Of(f)) {
+                    throw IllegalStateException("İndirilen dosya doğrulanamadı.")
+                }
+                dlBusy.set(false)
+                onDone(f)
+            } catch (e: Exception) {
+                runCatching { out?.delete() }
+                dlBusy.set(false)
+                onError(e.message ?: "İndirme başarısız oldu.")
+            }
+        }
+    }
+
+    fun canInstall(ctx: Context): Boolean =
+        android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O ||
+            runCatching { ctx.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
+
+    fun installPermissionIntent(ctx: Context): Intent =
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /** Native Android paket kurulum ekranını açar ("Güncelle" diyaloğu). */
+    fun installerIntent(ctx: Context, apk: File): Intent {
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", apk)
+        return Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
 
     // Aynı sürüm için bir kez bildirim gönder.
     private fun notifyOnce(ctx: Context) {

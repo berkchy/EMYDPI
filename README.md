@@ -9,6 +9,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lisans-MIT-14161F?style=for-the-badge" alt="MIT lisansı"></a>
 </p>
 
+> **Projenin asıl sahibi:** [Yiğit Can İslamoğlu](https://github.com/yigitislamoglu) — orijinal proje: [yigitislamoglu/EMYDPI](https://github.com/yigitislamoglu/EMYDPI) (MIT lisansı, © Yiğit Can İslamoğlu). Bu depo ondan türetilmiştir; Android Material 3 arayüz yeniliği ve bu deponun sürüm yayınları burada geliştirilmektedir.
+
 EMYDPI, Türkiye'de Discord, Roblox ve Wattpad'e bağlanmanı kolaylaştıran ücretsiz ve açık kaynaklı bir araçtır. Windows ve Linux'ta kendi siteni de ekleyebilirsin. Uzak bir VPN sunucusu kullanmaz. Bağlantıyı kendi cihazında hazırlar ve doğrudan servise gönderir.
 
 ## İndir

@@ -2,6 +2,8 @@
 
 Discord, Roblox ve isteğe bağlı olarak tarayıcılar için yerel bağlantı aracı. Root gerekmez, uzak VPN sunucusu kullanılmaz.
 
+> **Asıl proje sahibi:** [Yiğit Can İslamoğlu](https://github.com/yigitislamoglu) ([yigitislamoglu/EMYDPI](https://github.com/yigitislamoglu/EMYDPI), MIT). Bu Android uygulaması ondan türetilmiştir.
+
 > [!NOTE]
 > Her telefon ve operatörde denenmedi. Sende çalışmazsa **Test → Bildir** ile haber ver.
 
