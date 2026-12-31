@@ -244,11 +244,17 @@
                             android:minHeight="56dp"
                             android:orientation="horizontal">
 
-                            <ImageView
-                                android:layout_width="30dp"
-                                android:layout_height="30dp"
-                                android:contentDescription="@null"
-                                app:srcCompat="@drawable/ic_app_discord" />
+                            <FrameLayout
+                                android:layout_width="40dp"
+                                android:layout_height="40dp">
+
+                                <ImageView
+                                    android:layout_width="30dp"
+                                    android:layout_height="30dp"
+                                    android:layout_gravity="center"
+                                    android:contentDescription="@null"
+                                    app:srcCompat="@drawable/ic_app_discord" />
+                            </FrameLayout>
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -296,11 +302,17 @@
                             android:minHeight="56dp"
                             android:orientation="horizontal">
 
-                            <ImageView
-                                android:layout_width="30dp"
-                                android:layout_height="30dp"
-                                android:contentDescription="@null"
-                                app:srcCompat="@drawable/ic_app_roblox" />
+                            <FrameLayout
+                                android:layout_width="40dp"
+                                android:layout_height="40dp">
+
+                                <ImageView
+                                    android:layout_width="30dp"
+                                    android:layout_height="30dp"
+                                    android:layout_gravity="center"
+                                    android:contentDescription="@null"
+                                    app:srcCompat="@drawable/ic_app_roblox" />
+                            </FrameLayout>
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -348,13 +360,18 @@
                             android:minHeight="56dp"
                             android:orientation="horizontal">
 
-                            <ImageView
-                                android:layout_width="28dp"
-                                android:layout_height="28dp"
-                                android:layout_marginStart="1dp"
-                                android:contentDescription="@null"
-                                android:tint="@color/md_on_surface_variant"
-                                app:srcCompat="@drawable/ic_dns" />
+                            <FrameLayout
+                                android:layout_width="40dp"
+                                android:layout_height="40dp">
+
+                                <ImageView
+                                    android:layout_width="28dp"
+                                    android:layout_height="28dp"
+                                    android:layout_gravity="center"
+                                    android:contentDescription="@null"
+                                    android:tint="@color/md_on_surface_variant"
+                                    app:srcCompat="@drawable/ic_dns" />
+                            </FrameLayout>
 
                             <LinearLayout
                                 android:layout_width="0dp"
