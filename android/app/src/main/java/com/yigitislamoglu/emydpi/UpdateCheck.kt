@@ -91,25 +91,17 @@ object UpdateCheck {
         return null
     }
 
-    private fun get(url: String): String? {
+    private fun get(url: String, accept: String = "application/vnd.github.raw+json"): String? {
         val c = URL(url).openConnection() as HttpsURLConnection
         try {
             c.connectTimeout = 6000
             c.readTimeout = 6000
             c.useCaches = false
-            c.setRequestProperty("Accept", "application/vnd.github.raw+json")
+            c.setRequestProperty("Accept", accept)
             c.setRequestProperty("User-Agent", "EMYDPI-Android")
             if (c.responseCode != 200) return null
-            val buf = ByteArray(4096)
-            var n = 0
-            c.inputStream.use { ins ->
-                while (n < buf.size) {
-                    val r = ins.read(buf, n, buf.size - n)
-                    if (r < 0) break
-                    n += r
-                }
-            }
-            return String(buf, 0, n, Charsets.UTF_8)
+            // Tam gövdeyi oku: commit/release JSON'ları 4 KB'dan büyük, kesilirse parse bozulur
+            return c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
         } finally {
             c.disconnect()
         }
@@ -257,7 +249,7 @@ object UpdateCheck {
     fun fetchCommits(count: Int = 8, done: (List<CommitInfo>) -> Unit) {
         exec.execute {
             val list = runCatching {
-                val arr = JSONArray(get("https://api.github.com/repos/$REPO/commits?per_page=$count"))
+                val arr = JSONArray(get("https://api.github.com/repos/$REPO/commits?per_page=$count", "application/vnd.github+json"))
                 (0 until arr.length()).map { i ->
                     val o = arr.getJSONObject(i)
                     val c = o.getJSONObject("commit")
@@ -279,7 +271,7 @@ object UpdateCheck {
     fun fetchLatestRelease(done: (ReleaseInfo?) -> Unit) {
         exec.execute {
             val info = runCatching {
-                val o = JSONObject(get("https://api.github.com/repos/$REPO/releases/latest"))
+                val o = JSONObject(get("https://api.github.com/repos/$REPO/releases/latest", "application/vnd.github+json"))
                 var size = 0L
                 o.optJSONArray("assets")?.let { arr ->
                     for (i in 0 until arr.length()) {
