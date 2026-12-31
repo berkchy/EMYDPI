@@ -14,14 +14,19 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ArrayAdapter
+import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomnavigation.BottomNavigationView
@@ -72,6 +77,11 @@ class MainActivity : AppCompatActivity() {
     private var downloadingUpdate = false
     private var downloadedApk: java.io.File? = null
     private var pendingRelease: UpdateCheck.Release? = null
+    private lateinit var txtLatestRelease: TextView
+    private lateinit var txtReleaseNotes: TextView
+    private lateinit var llCommits: LinearLayout
+    private lateinit var txtCommitsStatus: TextView
+    private var githubInfoLoaded = false
 
     private var logOnlyBad = false
     private var lastReport = ""
@@ -210,6 +220,7 @@ class MainActivity : AppCompatActivity() {
             pageLog.visibility = if (item.itemId == R.id.nav_log) View.VISIBLE else View.GONE
             pageSettings.visibility = if (item.itemId == R.id.nav_settings) View.VISIBLE else View.GONE
             if (item.itemId == R.id.nav_log) refreshLog()
+            if (item.itemId == R.id.nav_settings) refreshGithubInfo()
             true
         }
 
@@ -350,6 +361,13 @@ class MainActivity : AppCompatActivity() {
         txtUpdateSub = findViewById(R.id.txtUpdateSub)
         progressUpdate = findViewById(R.id.progressUpdate)
         btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
+        txtLatestRelease = findViewById(R.id.txtLatestRelease)
+        txtReleaseNotes = findViewById(R.id.txtReleaseNotes)
+        llCommits = findViewById(R.id.llCommits)
+        txtCommitsStatus = findViewById(R.id.txtCommitsStatus)
+        findViewById<MaterialButton>(R.id.btnAllCommits).setOnClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/berkchy/EMYDPI/commits/main")))
+        }
 
         val sw = findViewById<SwitchMaterial>(R.id.swUpdateNotice)
         sw.isChecked = EmyPrefs.isUpdateNotice(this)
@@ -390,6 +408,8 @@ class MainActivity : AppCompatActivity() {
                 progressUpdate.visibility = View.GONE
                 pendingRelease = UpdateCheck.available(this)
                 refreshUpdateCard()
+                githubInfoLoaded = false
+                refreshGithubInfo()
                 if (!ok) {
                     txtUpdateSub.text = "Kontrol edilemedi. İnternetini kontrol edip tekrar dene."
                     Toast.makeText(this, "Şu an kontrol edilemedi.", Toast.LENGTH_LONG).show()
@@ -507,6 +527,142 @@ class MainActivity : AppCompatActivity() {
             btnCheckUpdate.setIconTint(ColorStateList.valueOf(onSec))
             btnCheckUpdate.setStrokeColor(ColorStateList.valueOf(android.graphics.Color.TRANSPARENT))
         }
+    }
+
+    private fun refreshGithubInfo() {
+        if (!::llCommits.isInitialized || githubInfoLoaded) return
+        githubInfoLoaded = true
+        txtCommitsStatus.visibility = View.VISIBLE
+        txtCommitsStatus.text = "Commitler yükleniyor..."
+        UpdateCheck.fetchCommits(8) { commits ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                renderCommits(commits)
+            }
+        }
+        UpdateCheck.fetchLatestRelease { info ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                renderLatestRelease(info)
+            }
+        }
+    }
+
+    private fun formatGhDate(iso: String): String {
+        if (iso.isBlank()) return ""
+        return runCatching {
+            val inp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                timeZone = java.util.TimeZone.getTimeZone("UTC")
+            }
+            SimpleDateFormat("d MMM yyyy", Locale("tr")).format(inp.parse(iso)!!)
+        }.getOrDefault(iso.take(10))
+    }
+
+    private fun renderLatestRelease(info: UpdateCheck.ReleaseInfo?) {
+        if (info == null || info.tag.isBlank()) {
+            txtLatestRelease.visibility = View.GONE
+            txtReleaseNotes.visibility = View.GONE
+            return
+        }
+        val ver = info.tag.removePrefix("android-")
+        val dateStr = formatGhDate(info.publishedAt)
+        txtLatestRelease.visibility = View.VISIBLE
+        txtLatestRelease.text = buildString {
+            append("Son sürüm: $ver")
+            if (dateStr.isNotBlank()) append(" · $dateStr")
+            if (info.apkSize > 0) append(" · %.1f MB".format(Locale.US, info.apkSize / 1_000_000.0))
+        }
+        val notes = info.body.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotBlank() && !it.startsWith("**Full Changelog**") }
+            .joinToString("\n")
+            .trim()
+        if (ver != EmyState.VERSION && notes.isNotBlank()) {
+            txtReleaseNotes.visibility = View.VISIBLE
+            txtReleaseNotes.text = notes.take(600)
+        } else {
+            txtReleaseNotes.visibility = View.GONE
+        }
+    }
+
+    private fun renderCommits(commits: List<UpdateCheck.CommitInfo>) {
+        llCommits.removeAllViews()
+        if (commits.isEmpty()) {
+            txtCommitsStatus.visibility = View.VISIBLE
+            txtCommitsStatus.text = "Commitler yüklenemedi. İnternet bağlantını kontrol edip Ayarlar sekmesini tekrar aç."
+            githubInfoLoaded = false
+            return
+        }
+        txtCommitsStatus.visibility = View.GONE
+        val density = resources.displayMetrics.density
+        commits.forEachIndexed { idx, c ->
+            if (idx > 0) {
+                val div = View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (1 * density).toInt())
+                        .also { it.marginStart = (48 * density).toInt() }
+                    setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.md_outline_variant))
+                }
+                llCommits.addView(div)
+            }
+            llCommits.addView(commitRow(c))
+        }
+    }
+
+    private fun commitRow(c: UpdateCheck.CommitInfo): View {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(56)
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        val circle = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_icon_chip)
+        }
+        val initial = TextView(this).apply {
+            text = c.author.take(1).uppercase()
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.md_on_secondary_container))
+            textSize = 14f
+            typeface = ResourcesCompat.getFont(this@MainActivity, R.font.googlesans_bold)
+            gravity = Gravity.CENTER
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        circle.addView(initial)
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                .also { it.marginStart = dp(12) }
+        }
+        val msg = TextView(this).apply {
+            text = c.message
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.md_on_surface))
+            textSize = 13.5f
+            typeface = ResourcesCompat.getFont(this@MainActivity, R.font.googlesans_medium)
+        }
+        val sub = TextView(this).apply {
+            text = "${c.author} · ${formatGhDate(c.date)} · ${c.sha}"
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.md_on_surface_variant))
+            textSize = 11.5f
+            typeface = ResourcesCompat.getFont(this@MainActivity, R.font.googlesans_regular)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        col.addView(msg)
+        col.addView(sub)
+        row.addView(circle)
+        row.addView(col)
+        row.setOnClickListener {
+            if (c.url.isNotBlank()) {
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c.url))) }
+            }
+        }
+        return row
     }
 
     private fun setupModes() {

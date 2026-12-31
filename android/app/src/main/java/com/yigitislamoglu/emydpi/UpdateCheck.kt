@@ -9,6 +9,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.URL
@@ -245,5 +246,57 @@ object UpdateCheck {
     /** Güncelleme kurulduysa eski bildirimi kaldır. */
     fun clearIfUpdated(ctx: Context) {
         if (available(ctx) == null) ctx.getSystemService(NotificationManager::class.java)?.cancel(NOTIF_ID)
+    }
+
+    // GitHub repo bilgileri: son sürüm + son commitler (Güncelleme ekranı UI'ı için)
+
+    data class CommitInfo(val sha: String, val message: String, val author: String, val date: String, val url: String)
+
+    data class ReleaseInfo(val tag: String, val name: String, val publishedAt: String, val body: String, val url: String, val apkSize: Long)
+
+    fun fetchCommits(count: Int = 8, done: (List<CommitInfo>) -> Unit) {
+        exec.execute {
+            val list = runCatching {
+                val arr = JSONArray(get("https://api.github.com/repos/$REPO/commits?per_page=$count"))
+                (0 until arr.length()).map { i ->
+                    val o = arr.getJSONObject(i)
+                    val c = o.getJSONObject("commit")
+                    val aObj = c.optJSONObject("author")
+                    val login = o.optJSONObject("author")?.optString("login").orEmpty()
+                    CommitInfo(
+                        sha = o.optString("sha").take(7),
+                        message = c.optString("message").lineSequence().firstOrNull()?.trim().orEmpty().ifBlank { "(mesaj yok)" },
+                        author = login.ifBlank { aObj?.optString("name").orEmpty() },
+                        date = aObj?.optString("date").orEmpty(),
+                        url = o.optString("html_url")
+                    )
+                }
+            }.getOrDefault(emptyList())
+            done(list)
+        }
+    }
+
+    fun fetchLatestRelease(done: (ReleaseInfo?) -> Unit) {
+        exec.execute {
+            val info = runCatching {
+                val o = JSONObject(get("https://api.github.com/repos/$REPO/releases/latest"))
+                var size = 0L
+                o.optJSONArray("assets")?.let { arr ->
+                    for (i in 0 until arr.length()) {
+                        val a = arr.getJSONObject(i)
+                        if (a.optString("name") == "EMYDPI-Android.apk") size = a.optLong("size")
+                    }
+                }
+                ReleaseInfo(
+                    tag = o.optString("tag_name"),
+                    name = o.optString("name"),
+                    publishedAt = o.optString("published_at"),
+                    body = o.optString("body"),
+                    url = o.optString("html_url"),
+                    apkSize = size
+                )
+            }.getOrNull()
+            done(info)
+        }
     }
 }
