@@ -17,19 +17,19 @@
     <color name="md_on_error">#FFFFFF</color>
     <color name="md_error_container">#FFDAD6</color>
     <color name="md_on_error_container">#410002</color>
-    <color name="md_surface">#FCF7F8</color>
+    <color name="md_surface">#FCEBEE</color>
     <color name="md_on_surface">#20181B</color>
-    <color name="md_surface_variant">#E6CFD3</color>
+    <color name="md_surface_variant">#E6C1C7</color>
     <color name="md_on_surface_variant">#594348</color>
     <color name="md_surface_container_lowest">#FFFFFF</color>
-    <color name="md_surface_container_low">#F7F0F1</color>
-    <color name="md_surface_container">#F2E9EA</color>
-    <color name="md_surface_container_high">#EBE1E3</color>
-    <color name="md_surface_container_highest">#E3DADC</color>
+    <color name="md_surface_container_low">#F7E4E7</color>
+    <color name="md_surface_container">#F2DADE</color>
+    <color name="md_surface_container_high">#EBD3D7</color>
+    <color name="md_surface_container_highest">#E3CCD0</color>
     <color name="md_outline">#7A7172</color>
-    <color name="md_outline_variant">#D1C0C3</color>
+    <color name="md_outline_variant">#D1B4B9</color>
     <color name="md_inverse_surface">#20181B</color>
-    <color name="md_inverse_on_surface">#FCF7F8</color>
+    <color name="md_inverse_on_surface">#FCEBEE</color>
     <color name="md_inverse_primary">#F2A1B0</color>
 
     <!-- Uygulama logosu / açılış ekranı arka planı -->

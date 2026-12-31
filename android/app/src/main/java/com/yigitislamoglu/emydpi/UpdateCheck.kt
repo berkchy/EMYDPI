@@ -54,9 +54,15 @@ object UpdateCheck {
     private fun installedCode(ctx: Context): Long =
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
 
+    private fun installedName(ctx: Context): String =
+        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty()
+
     /** Bilinen son sürüm kurulu olandan yeniyse döner. İnternete çıkmaz. */
-    fun available(ctx: Context): Release? =
-        EmyPrefs.getKnownRelease(ctx)?.takeIf { it.code > installedCode(ctx) }
+    fun available(ctx: Context): Release? {
+        val rel = EmyPrefs.getKnownRelease(ctx) ?: return null
+        if (rel.name == installedName(ctx)) return null
+        return rel.takeIf { it.code > installedCode(ctx) }
+    }
 
     /**
      * Sonucu [done] ile arka plan iş parçacığında bildirir; false ise GitHub'a ulaşılamadı.
@@ -94,13 +100,48 @@ object UpdateCheck {
     }
 
     private fun fetch(): Release? {
-        // İkinci adres, ilkinin açılmadığı hatlar için aynı dosyayı verir.
+        // Esas alınan en güncel yayınlanmış sürümdür (latest release etiketi);
+        // main'deki surum.json bir sonraki (henüz yayınlanmamış) sürüme işaret ediyor olabilir.
+        val tag = fetchLatestTag()
+        val relName = tag?.removePrefix("android-")
+        if (tag != null && relName != null && NAME.matches(relName)) {
+            // Etiketlendiği andaki surum.json → versionCode/sürüm adı tutarlı gelir
+            val tagged = runCatching { get("https://raw.githubusercontent.com/$REPO/$tag/android/surum.json") }
+                .getOrNull()?.let { parse(it) }
+            if (tagged != null && tagged.name == relName) return tagged
+            // Etiket dosyası okunamadıysa bu turu boş geç; olmayan sürümü var sayma
+            return null
+        }
+        // Yayın etiketi alınamadıysa (ağ sorunu) eski yol: main'deki surum.json
         val urls = listOf(
             "https://raw.githubusercontent.com/$REPO/main/android/surum.json",
             "https://api.github.com/repos/$REPO/contents/android/surum.json?ref=main"
         )
         for (u in urls) runCatching { get(u) }.getOrNull()?.let { parse(it) }?.let { return it }
         return null
+    }
+
+    /** github.com/releases/latest yönlendirmesini izleyerek en güncel sürüm etiketini alır (API sınırına takılmaz). */
+    private fun fetchLatestTag(): String? {
+        val c = try {
+            (URL("https://github.com/$REPO/releases/latest").openConnection() as HttpsURLConnection).apply {
+                connectTimeout = 6000
+                readTimeout = 6000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "EMYDPI-Android")
+            }
+        } catch (_: Exception) {
+            return null
+        }
+        try {
+            c.responseCode
+            val finalUrl = c.url?.toString().orEmpty()
+            return finalUrl.substringAfter("/releases/tag/", "").takeIf { it.isNotBlank() && !it.contains('/') }
+        } catch (_: Exception) {
+            return null
+        } finally {
+            c.disconnect()
+        }
     }
 
     private fun get(url: String, accept: String = "application/vnd.github.raw+json"): String? {
