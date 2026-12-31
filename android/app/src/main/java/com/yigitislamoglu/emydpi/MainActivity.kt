@@ -111,7 +111,21 @@ class MainActivity : AppCompatActivity() {
 
     private val notifPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { /* optional */ }
+    ) { granted ->
+        if (granted) {
+            Toast.makeText(this, "Bildirim izni verildi.", Toast.LENGTH_SHORT).show()
+            // İzin geç geldiyse bekleyen güncellemeyi hemen kontrol et
+            UpdateCheck.check(this, force = true)
+        } else {
+            // İzin yokken anahtar açık görünmesin; kullanıcıya nedenini söyle
+            findViewById<SwitchMaterial>(R.id.swUpdateNotice)?.isChecked = false
+            Toast.makeText(
+                this,
+                "Bildirim izni verilmedi. Güncellemelerden haber alamazsın; istersen Ayarlar > Uygulamalar > EMYDPI > Bildirimler'den açabilirsin.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
 
     private val stateListener: () -> Unit = { runOnUiThread { refreshUi() } }
     private val logListener: () -> Unit = { runOnUiThread { refreshLog() } }
@@ -376,6 +390,8 @@ class MainActivity : AppCompatActivity() {
             EmyPrefs.setUpdateNotice(this, checked)
             if (checked) askNotifications()
         }
+        // Anahtar önceden açık kaydedilmiş olabilir ama bildirim izni hiç sorulmamış olabilir (temiz kurulum)
+        if (sw.isChecked) askNotifications()
 
         btnCheckUpdate.setOnClickListener {
             when {

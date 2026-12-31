@@ -1,13 +1,19 @@
 package com.yigitislamoglu.emydpi
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
@@ -59,7 +65,11 @@ object UpdateCheck {
         if (!force) {
             if (!EmyPrefs.isUpdateNotice(ctx)) return
             val age = System.currentTimeMillis() - EmyPrefs.getLastUpdateCheck(ctx)
-            if (age in 0 until INTERVAL_MS) return
+            if (age in 0 until INTERVAL_MS) {
+                // Son kontrol yakın: ağa çıkma ama o sırada bildirilemeyen bir güncelleme kaldıysa şimdi haber ver
+                exec.execute { runCatching { notifyOnce(ctx) } }
+                return
+            }
         }
         if (!busy.compareAndSet(false, true)) return
         exec.execute {
@@ -70,7 +80,8 @@ object UpdateCheck {
                     ok = true
                     EmyPrefs.setKnownRelease(ctx, rel)
                     EmyPrefs.setLastUpdateCheck(ctx, System.currentTimeMillis())
-                    if (!force) notifyOnce(ctx)
+                    // Manuel kontrolde de haber ver: eskiden force kontrolü bildirimi atlıyor, 12 saatlik aralığı dolduruyordu
+                    notifyOnce(ctx)
                     EmyState.notifyState()
                 }
             } catch (_: Exception) {
@@ -214,6 +225,9 @@ object UpdateCheck {
         if (EmyPrefs.getNotifiedCode(ctx) >= rel.code) return
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         // Bildirim izni yoksa "haber verildi" sayma; izin verilince gösterilsin.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
         if (!nm.areNotificationsEnabled()) return
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "Yeni sürümler", NotificationManager.IMPORTANCE_DEFAULT)
@@ -221,18 +235,82 @@ object UpdateCheck {
         val download = PendingIntent.getActivity(
             ctx, 3, downloadIntent(rel), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        nm.notify(
-            NOTIF_ID,
-            NotificationCompat.Builder(ctx, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notif_shield)
-                .setContentTitle("EMYDPI ${rel.name} çıktı")
-                .setContentText("Güncellemek için dokun.")
-                .setContentIntent(AutoStart.openAppIntent(ctx))
-                .addAction(0, "İndir", download)
-                .setAutoCancel(true)
-                .build()
-        )
+        // Bildirim içeriği: yeni sürüm + o sürüme ait commit (hash, mesaj, yazan) + yazar avatarı
+        val commit = fetchCommitForTagSync("android-${rel.name}")
+        val avatar = commit?.avatarUrl?.takeIf { it.isNotBlank() }?.let { loadAvatarBitmap(it) }
+        val title = "EMYDPI ${rel.name} çıktı"
+        val msg = commit?.message?.takeIf { it.isNotBlank() } ?: "Yeni sürüm yayınlandı. Güncellemek için dokun."
+        val big = buildString {
+            append("Yeni sürüm: ${rel.name} (sürüm kodu ${rel.code})")
+            if (commit != null) {
+                append("\nCommit: ${commit.sha}")
+                append("\n${commit.message}")
+                if (commit.author.isNotBlank()) append("\nYazan: ${commit.author}")
+            }
+            append("\nGüncellemek için dokun.")
+        }
+        val builder = NotificationCompat.Builder(ctx, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notif_shield)
+            .setContentTitle(title)
+            .setContentText(msg)
+            .setContentIntent(AutoStart.openAppIntent(ctx))
+            .addAction(0, "İndir", download)
+            .setAutoCancel(true)
+            .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(big))
+        if (commit != null && commit.author.isNotBlank()) builder.setSubText(commit.author)
+        if (avatar != null) builder.setLargeIcon(avatar)
+        nm.notify(NOTIF_ID, builder.build())
         EmyPrefs.setNotifiedCode(ctx, rel.code)
+    }
+
+    private fun parseCommit(o: JSONObject): CommitInfo {
+        val c = o.optJSONObject("commit") ?: JSONObject()
+        val aObj = c.optJSONObject("author")
+        val topAuthor = o.optJSONObject("author")
+        val login = topAuthor?.optString("login").orEmpty()
+        return CommitInfo(
+            sha = o.optString("sha").take(7),
+            message = c.optString("message").lineSequence().firstOrNull()?.trim().orEmpty().ifBlank { "(mesaj yok)" },
+            author = login.ifBlank { aObj?.optString("name").orEmpty() },
+            date = aObj?.optString("date").orEmpty(),
+            url = o.optString("html_url"),
+            avatarUrl = topAuthor?.optString("avatar_url").orEmpty()
+        )
+    }
+
+    /** Etikete ait commit'i senkron çeker (bildirim arka plan iş parçacığından çağrılır). */
+    private fun fetchCommitForTagSync(tag: String): CommitInfo? {
+        val byTag = runCatching {
+            val txt = get("https://api.github.com/repos/$REPO/commits/${Uri.encode(tag)}", "application/vnd.github+json")
+            if (!txt.isNullOrBlank()) parseCommit(JSONObject(txt)) else null
+        }.getOrNull()
+        if (byTag != null) return byTag
+        return runCatching {
+            val arr = JSONArray(get("https://api.github.com/repos/$REPO/commits?per_page=1", "application/vnd.github+json"))
+            if (arr.length() > 0) parseCommit(arr.getJSONObject(0)) else null
+        }.getOrNull()
+    }
+
+    private fun loadAvatarBitmap(url: String): Bitmap? {
+        val c = try {
+            (URL(url).openConnection() as HttpsURLConnection).apply {
+                connectTimeout = 6000
+                readTimeout = 6000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "EMYDPI-Android")
+            }
+        } catch (_: Exception) {
+            return null
+        }
+        try {
+            if (c.responseCode !in 200..299) return null
+            val bmp = c.inputStream.use { BitmapFactory.decodeStream(it) } ?: return null
+            return if (bmp.width > 144 || bmp.height > 144) Bitmap.createScaledBitmap(bmp, 144, 144, true) else bmp
+        } catch (_: Exception) {
+            return null
+        } finally {
+            c.disconnect()
+        }
     }
 
     /** Güncelleme kurulduysa eski bildirimi kaldır. */
@@ -242,7 +320,7 @@ object UpdateCheck {
 
     // GitHub repo bilgileri: son sürüm + son commitler (Güncelleme ekranı UI'ı için)
 
-    data class CommitInfo(val sha: String, val message: String, val author: String, val date: String, val url: String)
+    data class CommitInfo(val sha: String, val message: String, val author: String, val date: String, val url: String, val avatarUrl: String = "")
 
     data class ReleaseInfo(val tag: String, val name: String, val publishedAt: String, val body: String, val url: String, val apkSize: Long)
 
@@ -250,19 +328,7 @@ object UpdateCheck {
         exec.execute {
             val list = runCatching {
                 val arr = JSONArray(get("https://api.github.com/repos/$REPO/commits?per_page=$count", "application/vnd.github+json"))
-                (0 until arr.length()).map { i ->
-                    val o = arr.getJSONObject(i)
-                    val c = o.getJSONObject("commit")
-                    val aObj = c.optJSONObject("author")
-                    val login = o.optJSONObject("author")?.optString("login").orEmpty()
-                    CommitInfo(
-                        sha = o.optString("sha").take(7),
-                        message = c.optString("message").lineSequence().firstOrNull()?.trim().orEmpty().ifBlank { "(mesaj yok)" },
-                        author = login.ifBlank { aObj?.optString("name").orEmpty() },
-                        date = aObj?.optString("date").orEmpty(),
-                        url = o.optString("html_url")
-                    )
-                }
+                (0 until arr.length()).map { i -> parseCommit(arr.getJSONObject(i)) }
             }.getOrDefault(emptyList())
             done(list)
         }
