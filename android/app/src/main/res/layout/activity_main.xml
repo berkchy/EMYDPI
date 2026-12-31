@@ -284,7 +284,9 @@
                                 android:id="@+id/swDiscord"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:minHeight="48dp" />
+                                android:minHeight="48dp"
+                                app:thumbTint="@color/switch_thumb"
+                                app:trackTint="@color/switch_track" />
                         </LinearLayout>
 
                         <View
@@ -342,7 +344,9 @@
                                 android:id="@+id/swRoblox"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:minHeight="48dp" />
+                                android:minHeight="48dp"
+                                app:thumbTint="@color/switch_thumb"
+                                app:trackTint="@color/switch_track" />
                         </LinearLayout>
 
                         <View
@@ -401,7 +405,9 @@
                                 android:id="@+id/swBrowsers"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:minHeight="48dp" />
+                                android:minHeight="48dp"
+                                app:thumbTint="@color/switch_thumb"
+                                app:trackTint="@color/switch_track" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -426,13 +432,13 @@
                             android:orientation="horizontal">
 
                             <FrameLayout
-                                android:layout_width="36dp"
-                                android:layout_height="36dp"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
                                 android:background="@drawable/bg_icon_chip">
 
                                 <ImageView
-                                    android:layout_width="18dp"
-                                    android:layout_height="18dp"
+                                    android:layout_width="20dp"
+                                    android:layout_height="20dp"
                                     android:layout_gravity="center"
                                     android:contentDescription="@null"
                                     android:tint="@color/md_on_secondary_container"
@@ -461,13 +467,13 @@
                             android:orientation="horizontal">
 
                             <FrameLayout
-                                android:layout_width="36dp"
-                                android:layout_height="36dp"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
                                 android:background="@drawable/bg_icon_chip">
 
                                 <ImageView
-                                    android:layout_width="18dp"
-                                    android:layout_height="18dp"
+                                    android:layout_width="20dp"
+                                    android:layout_height="20dp"
                                     android:layout_gravity="center"
                                     android:contentDescription="@null"
                                     android:tint="@color/md_on_secondary_container"
@@ -496,13 +502,13 @@
                             android:orientation="horizontal">
 
                             <FrameLayout
-                                android:layout_width="36dp"
-                                android:layout_height="36dp"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
                                 android:background="@drawable/bg_icon_chip">
 
                                 <ImageView
-                                    android:layout_width="18dp"
-                                    android:layout_height="18dp"
+                                    android:layout_width="20dp"
+                                    android:layout_height="20dp"
                                     android:layout_gravity="center"
                                     android:contentDescription="@null"
                                     android:tint="@color/md_on_secondary_container"
@@ -769,6 +775,8 @@
                         <com.google.android.material.switchmaterial.SwitchMaterial
                             android:id="@+id/swAutoStart"
                             android:fontFamily="@font/googlesans_medium"
+                            app:thumbTint="@color/switch_thumb"
+                            app:trackTint="@color/switch_track"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="48dp"
@@ -784,44 +792,47 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnBattery"
-                            style="@style/Widget.EMYDPI.Button.Outlined"
+                            style="@style/Widget.EMYDPI.Button.Tonal"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
                             android:text="Pil kısıtlamasını kaldır"
-                            android:textColor="@color/md_primary"
+                            android:textColor="@color/md_on_secondary_container"
                             android:textSize="14sp"
+                            app:backgroundTint="@color/md_secondary_container"
                             app:iconGravity="textStart"
                             app:icon="@drawable/ic_battery"
                             app:iconPadding="8dp"
-                            app:iconTint="@color/md_primary" />
+                            app:iconTint="@color/md_on_secondary_container" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnAddTile"
-                            style="@style/Widget.EMYDPI.Button.Outlined"
+                            style="@style/Widget.EMYDPI.Button.Tonal"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
                             android:layout_marginTop="10dp"
                             android:text="Bildirim paneline düğme ekle"
-                            android:textColor="@color/md_primary"
+                            android:textColor="@color/md_on_secondary_container"
                             android:textSize="14sp"
+                            app:backgroundTint="@color/md_secondary_container"
                             app:iconGravity="textStart"
                             app:icon="@drawable/ic_tile"
                             app:iconPadding="8dp"
-                            app:iconTint="@color/md_primary" />
+                            app:iconTint="@color/md_on_secondary_container" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnVpnSettings"
-                            style="@style/Widget.EMYDPI.Button.Outlined"
+                            style="@style/Widget.EMYDPI.Button.Tonal"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
                             android:layout_marginTop="10dp"
                             android:text="Telefonun VPN ayarları"
-                            android:textColor="@color/md_primary"
+                            android:textColor="@color/md_on_secondary_container"
                             android:textSize="14sp"
+                            app:backgroundTint="@color/md_secondary_container"
                             app:iconGravity="textStart"
                             app:icon="@drawable/ic_shield"
                             app:iconPadding="8dp"
-                            app:iconTint="@color/md_primary" />
+                            app:iconTint="@color/md_on_secondary_container" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -847,16 +858,17 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnDns"
-                            style="@style/Widget.EMYDPI.Button.Outlined"
+                            style="@style/Widget.EMYDPI.Button.Tonal"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
                             android:text="DNS tercihi"
-                            android:textColor="@color/md_primary"
+                            android:textColor="@color/md_on_secondary_container"
                             android:textSize="14sp"
+                            app:backgroundTint="@color/md_secondary_container"
                             app:iconGravity="textStart"
                             app:icon="@drawable/ic_dns"
                             app:iconPadding="8dp"
-                            app:iconTint="@color/md_primary" />
+                            app:iconTint="@color/md_on_secondary_container" />
 
                         <TextView
                             android:layout_width="match_parent"
@@ -939,7 +951,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
                                     android:fontFamily="@font/googlesans_regular"
-                                    android:text="v3.2.0 kullanıyorsun"
+                                    android:text="v3.2.1 kullanıyorsun"
                                     android:textColor="@color/md_on_surface_variant"
                                     android:textSize="12.5sp" />
                             </LinearLayout>
@@ -957,6 +969,8 @@
                         <com.google.android.material.switchmaterial.SwitchMaterial
                             android:id="@+id/swUpdateNotice"
                             android:fontFamily="@font/googlesans_medium"
+                            app:thumbTint="@color/switch_thumb"
+                            app:trackTint="@color/switch_track"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="48dp"
@@ -972,16 +986,17 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnCheckUpdate"
-                            style="@style/Widget.EMYDPI.Button.Outlined"
+                            style="@style/Widget.EMYDPI.Button.Tonal"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
                             android:text="Yeni sürüm var mı?"
-                            android:textColor="@color/md_primary"
+                            android:textColor="@color/md_on_secondary_container"
                             android:textSize="14sp"
+                            app:backgroundTint="@color/md_secondary_container"
                             app:iconGravity="textStart"
                             app:icon="@drawable/ic_refresh"
                             app:iconPadding="8dp"
-                            app:iconTint="@color/md_primary" />
+                            app:iconTint="@color/md_on_secondary_container" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnGithub"

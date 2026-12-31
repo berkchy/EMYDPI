@@ -503,10 +503,13 @@ class MainActivity : AppCompatActivity() {
             }
             btnCheckUpdate.text = "Yeni sürüm var mı?"
             btnCheckUpdate.icon = ContextCompat.getDrawable(this, R.drawable.ic_refresh)
-            btnCheckUpdate.backgroundTintList = null
-            btnCheckUpdate.setTextColor(primary)
-            btnCheckUpdate.setIconTint(ColorStateList.valueOf(primary))
-            btnCheckUpdate.setStrokeColor(ColorStateList.valueOf(primary))
+            btnCheckUpdate.backgroundTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(this, R.color.md_secondary_container)
+            )
+            val onSec = ContextCompat.getColor(this, R.color.md_on_secondary_container)
+            btnCheckUpdate.setTextColor(onSec)
+            btnCheckUpdate.setIconTint(ColorStateList.valueOf(onSec))
+            btnCheckUpdate.setStrokeColor(ColorStateList.valueOf(android.graphics.Color.TRANSPARENT))
         }
     }
 
@@ -588,9 +591,12 @@ class MainActivity : AppCompatActivity() {
             "Başlat'a dokun; yalnızca seçtiğin uygulamalar yerel DPI/DNS atlatmadan geçer."
         }
         btnToggleVpn.text = if (on) "Durdur" else "Başlat"
-        btnToggleVpn.backgroundTintList = ColorStateList.valueOf(
-            ContextCompat.getColor(this, if (on) R.color.bad_red else R.color.accent)
-        )
+        // Başlat: primary dolgu. Durdur: tema uyumlu tonal errorContainer (neon kırmızı yerine)
+        val toggleBg = ContextCompat.getColor(this, if (on) R.color.md_error_container else R.color.md_primary)
+        val toggleFg = ContextCompat.getColor(this, if (on) R.color.md_on_error_container else R.color.md_on_primary)
+        btnToggleVpn.backgroundTintList = ColorStateList.valueOf(toggleBg)
+        btnToggleVpn.setTextColor(toggleFg)
+        btnToggleVpn.setIconTint(ColorStateList.valueOf(toggleFg))
 
         val update = UpdateCheck.available(this)
         btnUpdate.visibility = if (update != null) View.VISIBLE else View.GONE
