@@ -7,7 +7,7 @@ import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 
 object EmyState {
-    const val VERSION = "3.2.8"
+    const val VERSION = "3.2.9"
     const val STATE_VERSION = "v9:"
 
     @Volatile var running: Boolean = false
@@ -79,6 +79,8 @@ object EmyPrefs {
     private const val K_UPD_CODE = "update_code"
     private const val K_UPD_NAME = "update_name"
     private const val K_UPD_NOTIFIED = "update_notified"
+    private const val K_UPD_DISMISSED = "update_dismissed"
+    private const val K_NOTIF_ASKED = "notif_asked"
 
     val DNS_CHOICES = listOf("auto" to "Otomatik (önerilen)", "cloudflare" to "Cloudflare", "google" to "Google", "adguard" to "AdGuard", "quad9" to "Quad9 (şifresiz yedek)")
 
@@ -108,6 +110,12 @@ object EmyPrefs {
 
     fun getNotifiedCode(ctx: Context) = sp(ctx).getLong(K_UPD_NOTIFIED, 0L)
     fun setNotifiedCode(ctx: Context, v: Long) = sp(ctx).edit().putLong(K_UPD_NOTIFIED, v).apply()
+
+    fun getDismissedCode(ctx: Context) = sp(ctx).getLong(K_UPD_DISMISSED, 0L)
+    fun setDismissedCode(ctx: Context, v: Long) = sp(ctx).edit().putLong(K_UPD_DISMISSED, v).apply()
+
+    fun getNotifAsked(ctx: Context) = sp(ctx).getBoolean(K_NOTIF_ASKED, false)
+    fun setNotifAsked(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean(K_NOTIF_ASKED, v).apply()
 
     fun getKnownRelease(ctx: Context): UpdateCheck.Release? {
         val name = sp(ctx).getString(K_UPD_NAME, null) ?: return null

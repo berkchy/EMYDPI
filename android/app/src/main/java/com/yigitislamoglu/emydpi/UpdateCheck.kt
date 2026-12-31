@@ -35,7 +35,7 @@ object UpdateCheck {
     private const val REPO = "berkchy/EMYDPI"
     private const val CHANNEL_ID = "emydpi_update"
     private const val NOTIF_ID = 1003
-    private val INTERVAL_MS = TimeUnit.HOURS.toMillis(12)
+    private val INTERVAL_MS = TimeUnit.SECONDS.toMillis(20)
     private val NAME = Regex("""\d{1,3}\.\d{1,3}\.\d{1,3}(-(beta|rc)\.\d{1,3})?""")
     private val exec = Executors.newSingleThreadExecutor { r -> Thread(r, "emydpi-update").apply { isDaemon = true } }
     private val busy = AtomicBoolean(false)
@@ -60,12 +60,11 @@ object UpdateCheck {
 
     /**
      * Sonucu [done] ile arka plan iş parçacığında bildirir; false ise GitHub'a ulaşılamadı.
-     * [force] yoksa ayara ve 12 saatlik aralığa uyar.
+     * [force] yoksa 20 saniyelik aralığa uyar; otomatik kontrol hep açıktır.
      */
     fun check(context: Context, force: Boolean = false, done: ((Boolean) -> Unit)? = null) {
         val ctx = context.applicationContext
         if (!force) {
-            if (!EmyPrefs.isUpdateNotice(ctx)) return
             val age = System.currentTimeMillis() - EmyPrefs.getLastUpdateCheck(ctx)
             if (age in 0 until INTERVAL_MS) {
                 // Son kontrol yakın: ağa çıkma ama o sırada bildirilemeyen bir güncelleme kaldıysa şimdi haber ver

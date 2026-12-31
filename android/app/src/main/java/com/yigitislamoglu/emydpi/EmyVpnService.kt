@@ -180,10 +180,9 @@ class EmyVpnService : VpnService() {
         }
 
         watchNetwork()
-        // Otomatik başlatmada uygulama ekranı hiç açılmayabilir; yeni sürümü buradan da kontrol et.
-        // Aralığı UpdateCheck belirler, saatlik deneme yalnızca internetsiz anları telafi eder.
+        // Otomatik başlatmada uygulama ekranı hiç açılmayabilir; yeni sürümü buradan da 20 saniyede bir kontrol et.
         updateTimer = Executors.newSingleThreadScheduledExecutor().also {
-            it.scheduleWithFixedDelay({ runCatching { UpdateCheck.check(this) } }, 1, 60, TimeUnit.MINUTES)
+            it.scheduleWithFixedDelay({ runCatching { UpdateCheck.check(this) } }, 0, 20, TimeUnit.SECONDS)
         }
         EmyPrefs.setWasRunning(this, true)
         AutoStart.clearNotice(this)

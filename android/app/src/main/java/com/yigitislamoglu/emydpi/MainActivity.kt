@@ -13,6 +13,8 @@ import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -25,6 +27,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
@@ -71,18 +74,22 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swAutoStart: SwitchMaterial
     private lateinit var btnBattery: MaterialButton
     private lateinit var btnUpdate: MaterialButton
-    private lateinit var btnCheckUpdate: MaterialButton
-    private lateinit var txtUpdateStatus: TextView
-    private lateinit var txtUpdateSub: TextView
-    private lateinit var progressUpdate: com.google.android.material.progressindicator.LinearProgressIndicator
     private var downloadingUpdate = false
     private var downloadedApk: java.io.File? = null
     private var pendingRelease: UpdateCheck.Release? = null
-    private lateinit var txtLatestRelease: TextView
-    private lateinit var txtReleaseNotes: TextView
-    private lateinit var llCommits: LinearLayout
-    private lateinit var txtCommitsStatus: TextView
-    private var githubInfoLoaded = false
+    private var updateDialog: AlertDialog? = null
+    private var dlgProgress: com.google.android.material.progressindicator.LinearProgressIndicator? = null
+    private var dlgStatus: TextView? = null
+    private var dlgActions: View? = null
+    private var activityStarted = false
+
+    private val updateHandler = Handler(Looper.getMainLooper())
+    private val updatePoll = object : Runnable {
+        override fun run() {
+            UpdateCheck.check(this@MainActivity)
+            updateHandler.postDelayed(this, 20_000)
+        }
+    }
 
     private var logOnlyBad = false
     private var lastReport = ""
@@ -117,8 +124,6 @@ class MainActivity : AppCompatActivity() {
             // İzin geç geldiyse bekleyen güncellemeyi hemen kontrol et
             UpdateCheck.check(this, force = true)
         } else {
-            // İzin yokken anahtar açık görünmesin; kullanıcıya nedenini söyle
-            findViewById<SwitchMaterial>(R.id.swUpdateNotice)?.isChecked = false
             Toast.makeText(
                 this,
                 "Bildirim izni verilmedi. Güncellemelerden haber alamazsın; istersen Ayarlar > Uygulamalar > EMYDPI > Bildirimler'den açabilirsin.",
@@ -200,6 +205,12 @@ class MainActivity : AppCompatActivity() {
         setupAutoStart()
         setupUpdates()
 
+        // Bildirim izni yalnızca bir kez sorulur (sonraki açılışlarda rahatsız etme)
+        if (!EmyPrefs.getNotifAsked(this)) {
+            EmyPrefs.setNotifAsked(this, true)
+            askNotifications()
+        }
+
         btnRunTest.setOnClickListener { runLineTest() }
         btnCopyReport.setOnClickListener {
             if (lastReport.isNotEmpty()) {
@@ -235,7 +246,6 @@ class MainActivity : AppCompatActivity() {
             pageLog.visibility = if (item.itemId == R.id.nav_log) View.VISIBLE else View.GONE
             pageSettings.visibility = if (item.itemId == R.id.nav_settings) View.VISIBLE else View.GONE
             if (item.itemId == R.id.nav_log) refreshLog()
-            if (item.itemId == R.id.nav_settings) refreshGithubInfo()
             true
         }
 
@@ -245,11 +255,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        activityStarted = true
         EmyState.addStateListener(stateListener)
         EmyLog.addListener(logListener)
         showMissingApps()
         UpdateCheck.clearIfUpdated(this)
         UpdateCheck.check(this)
+        // Güncellemeyi 20 saniyede bir otomatik kontrol et (buton yok)
+        updateHandler.removeCallbacks(updatePoll)
+        updateHandler.postDelayed(updatePoll, 20_000)
         refreshUi()
         refreshLog()
     }
@@ -261,6 +275,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        activityStarted = false
+        updateHandler.removeCallbacks(updatePoll)
         EmyState.removeStateListener(stateListener)
         EmyLog.removeListener(logListener)
         super.onStop()
@@ -365,75 +381,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupUpdates() {
+        // Güncelleme ekranı ayarlarda değil; ana sayfa bandı popup'ı açar
         btnUpdate = findViewById(R.id.btnUpdate)
         btnUpdate.setOnClickListener {
             val rel = UpdateCheck.available(this) ?: return@setOnClickListener
             pendingRelease = rel
-            findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId = R.id.nav_settings
-            startUpdateDownload(rel)
-        }
-        txtUpdateStatus = findViewById(R.id.txtUpdateStatus)
-        txtUpdateSub = findViewById(R.id.txtUpdateSub)
-        progressUpdate = findViewById(R.id.progressUpdate)
-        btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
-        txtLatestRelease = findViewById(R.id.txtLatestRelease)
-        txtReleaseNotes = findViewById(R.id.txtReleaseNotes)
-        llCommits = findViewById(R.id.llCommits)
-        txtCommitsStatus = findViewById(R.id.txtCommitsStatus)
-        findViewById<MaterialButton>(R.id.btnAllCommits).setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/berkchy/EMYDPI/commits/main")))
-        }
-
-        val sw = findViewById<SwitchMaterial>(R.id.swUpdateNotice)
-        sw.isChecked = EmyPrefs.isUpdateNotice(this)
-        sw.setOnCheckedChangeListener { _, checked ->
-            EmyPrefs.setUpdateNotice(this, checked)
-            if (checked) askNotifications()
-        }
-        // Anahtar önceden açık kaydedilmiş olabilir ama bildirim izni hiç sorulmamış olabilir (temiz kurulum)
-        if (sw.isChecked) askNotifications()
-
-        btnCheckUpdate.setOnClickListener {
-            when {
-                downloadingUpdate -> Unit
-                downloadedApk?.exists() == true -> installDownloaded()
-                else -> UpdateCheck.available(this)?.let { pendingRelease = it; startUpdateDownload(it) }
-                    ?: checkForUpdate()
-            }
-        }
-        refreshUpdateCard()
-    }
-
-    private fun checkForUpdate() {
-        val btn = btnCheckUpdate
-        btn.isEnabled = false
-        btn.text = "Kontrol ediliyor..."
-        progressUpdate.visibility = View.VISIBLE
-        progressUpdate.isIndeterminate = true
-        // Arka planda zaten bir kontrol sürüyorsa sonuç gelmez; kilitli kalmasın.
-        btn.postDelayed({
-            if (!downloadingUpdate) {
-                btn.isEnabled = true
-                progressUpdate.visibility = View.GONE
-                refreshUpdateCard()
-            }
-        }, 15_000)
-        UpdateCheck.check(this, force = true) { ok ->
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                btn.isEnabled = true
-                progressUpdate.visibility = View.GONE
-                pendingRelease = UpdateCheck.available(this)
-                refreshUpdateCard()
-                githubInfoLoaded = false
-                refreshGithubInfo()
-                if (!ok) {
-                    txtUpdateSub.text = "Kontrol edilemedi. İnternetini kontrol edip tekrar dene."
-                    Toast.makeText(this, "Şu an kontrol edilemedi.", Toast.LENGTH_LONG).show()
-                } else if (pendingRelease == null) {
-                    Toast.makeText(this, "En güncel sürümü kullanıyorsun.", Toast.LENGTH_SHORT).show()
-                }
-            }
+            showUpdatePopup(rel)
         }
     }
 
@@ -442,20 +395,23 @@ class MainActivity : AppCompatActivity() {
         downloadingUpdate = true
         pendingRelease = rel
         downloadedApk = null
-        progressUpdate.visibility = View.VISIBLE
-        progressUpdate.isIndeterminate = false
-        progressUpdate.progress = 0
-        txtUpdateStatus.text = "Yeni sürüm indiriliyor"
-        txtUpdateSub.text = "v${rel.name} paketi indiriliyor..."
-        btnCheckUpdate.isEnabled = false
-        btnCheckUpdate.text = "İndiriliyor... %0"
+        dlgActions?.visibility = View.GONE
+        dlgProgress?.apply {
+            visibility = View.VISIBLE
+            isIndeterminate = false
+            progress = 0
+        }
+        dlgStatus?.apply {
+            visibility = View.VISIBLE
+            text = "İndiriliyor · %0"
+        }
+        updateDialog?.setCancelable(false)
         UpdateCheck.downloadApk(this, rel,
             onProgress = { p ->
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
-                        progressUpdate.progress = p
-                        btnCheckUpdate.text = "İndiriliyor... %$p"
-                        txtUpdateSub.text = "v${rel.name} indiriliyor · %$p"
+                        dlgProgress?.progress = p
+                        dlgStatus?.text = "İndiriliyor · %$p"
                     }
                 }
             },
@@ -464,9 +420,8 @@ class MainActivity : AppCompatActivity() {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     downloadingUpdate = false
                     downloadedApk = file
-                    progressUpdate.visibility = View.GONE
-                    btnCheckUpdate.isEnabled = true
-                    refreshUpdateCard()
+                    dlgProgress?.visibility = View.GONE
+                    dlgStatus?.text = "İndirme tamamlandı, kurulum açılıyor..."
                     installDownloaded()
                 }
             },
@@ -474,10 +429,10 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     downloadingUpdate = false
-                    progressUpdate.visibility = View.GONE
-                    btnCheckUpdate.isEnabled = true
-                    refreshUpdateCard()
-                    txtUpdateSub.text = "İndirilemedi: $msg"
+                    dlgProgress?.visibility = View.GONE
+                    dlgActions?.visibility = View.VISIBLE
+                    dlgStatus?.text = "İndirilemedi: $msg"
+                    updateDialog?.setCancelable(true)
                     Toast.makeText(this, "Güncelleme indirilemedi.", Toast.LENGTH_LONG).show()
                 }
             })
@@ -487,16 +442,16 @@ class MainActivity : AppCompatActivity() {
         val f = downloadedApk ?: return
         if (!f.exists()) {
             downloadedApk = null
-            refreshUpdateCard()
             return
         }
         if (UpdateCheck.canInstall(this)) {
+            updateDialog?.dismiss()
             runCatching { startActivity(UpdateCheck.installerIntent(this, f)) }
                 .onFailure { Toast.makeText(this, "Kurulum ekranı açılamadı.", Toast.LENGTH_LONG).show() }
         } else {
             MaterialAlertDialogBuilder(this)
                 .setTitle("Kuruluma izin ver")
-                .setMessage("Güncellemeyi kurabilmek için EMYDPI'ya \"bilinmeyen kaynakları yükleme\" izni vermen gerekiyor. Açılan ekranda izin verip geri dön, sonra tekrar \"Şimdi güncelle\"ye dokun.")
+                .setMessage("Güncellemeyi kurabilmek için EMYDPI'ya \"bilinmeyen kaynakları yükleme\" izni vermen gerekiyor. Açılan ekranda izin verip geri dön, sonra tekrar İndir'e dokun.")
                 .setPositiveButton("İzin ekranını aç") { _, _ ->
                     runCatching { startActivity(UpdateCheck.installPermissionIntent(this)) }
                 }
@@ -505,62 +460,70 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun refreshUpdateCard() {
-        if (!::txtUpdateStatus.isInitialized || !::btnCheckUpdate.isInitialized) return
-        if (downloadingUpdate) return
-        val primary = ContextCompat.getColor(this, R.color.md_primary)
-        val onPrimary = ContextCompat.getColor(this, R.color.md_on_primary)
-        val rel = pendingRelease ?: UpdateCheck.available(this)
-        val downloaded = downloadedApk?.exists() == true
-        if (rel != null) {
-            txtUpdateStatus.text = if (downloaded) "Yeni sürüm hazır: v${rel.name}" else "Yeni sürüm var: v${rel.name}"
-            txtUpdateSub.text = if (downloaded) {
-                "Kurmak için butona dokun. Ayarların korunur."
-            } else {
-                "v${EmyState.VERSION} kullanıyorsun. İndirip kurmak için dokun."
-            }
-            btnCheckUpdate.text = "Şimdi güncelle"
-            btnCheckUpdate.icon = ContextCompat.getDrawable(this, R.drawable.ic_download)
-            btnCheckUpdate.backgroundTintList = ColorStateList.valueOf(primary)
-            btnCheckUpdate.setTextColor(onPrimary)
-            btnCheckUpdate.setIconTint(ColorStateList.valueOf(onPrimary))
-            btnCheckUpdate.setStrokeColor(ColorStateList.valueOf(primary))
-        } else {
-            txtUpdateStatus.text = "Güncelsiniz"
-            val last = EmyPrefs.getLastUpdateCheck(this)
-            txtUpdateSub.text = if (last > 0) {
-                val whenStr = SimpleDateFormat("d MMM HH:mm", Locale("tr")).format(Date(last))
-                "v${EmyState.VERSION} kullanıyorsun · Son kontrol: $whenStr"
-            } else {
-                "v${EmyState.VERSION} kullanıyorsun"
-            }
-            btnCheckUpdate.text = "Yeni sürüm var mı?"
-            btnCheckUpdate.icon = ContextCompat.getDrawable(this, R.drawable.ic_refresh)
-            btnCheckUpdate.backgroundTintList = ColorStateList.valueOf(
-                ContextCompat.getColor(this, R.color.md_secondary_container)
-            )
-            val onSec = ContextCompat.getColor(this, R.color.md_on_secondary_container)
-            btnCheckUpdate.setTextColor(onSec)
-            btnCheckUpdate.setIconTint(ColorStateList.valueOf(onSec))
-            btnCheckUpdate.setStrokeColor(ColorStateList.valueOf(android.graphics.Color.TRANSPARENT))
-        }
+    private fun maybeShowUpdatePopup() {
+        if (!activityStarted || downloadingUpdate || updateDialog?.isShowing == true) return
+        val rel = UpdateCheck.available(this) ?: return
+        if (EmyPrefs.getDismissedCode(this) >= rel.code) return
+        showUpdatePopup(rel)
     }
 
-    private fun refreshGithubInfo() {
-        if (!::llCommits.isInitialized || githubInfoLoaded) return
-        githubInfoLoaded = true
-        txtCommitsStatus.visibility = View.VISIBLE
-        txtCommitsStatus.text = "Commitler yükleniyor..."
-        UpdateCheck.fetchCommits(8) { commits ->
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                renderCommits(commits)
-            }
+    private fun showUpdatePopup(rel: UpdateCheck.Release) {
+        if (isFinishing || isDestroyed || updateDialog?.isShowing == true) return
+        pendingRelease = rel
+        val view = layoutInflater.inflate(R.layout.dialog_update, null)
+        val txtVersion = view.findViewById<TextView>(R.id.dlgVersion)
+        val txtSize = view.findViewById<TextView>(R.id.dlgSize)
+        val txtDate = view.findViewById<TextView>(R.id.dlgDate)
+        val txtNotes = view.findViewById<TextView>(R.id.dlgNotes)
+        val llCommit = view.findViewById<LinearLayout>(R.id.llDlgCommit)
+        val btnDownload = view.findViewById<MaterialButton>(R.id.btnDlgDownload)
+        val btnLater = view.findViewById<MaterialButton>(R.id.btnDlgLater)
+        dlgStatus = view.findViewById(R.id.dlgStatus)
+        dlgProgress = view.findViewById(R.id.dlgProgress)
+        dlgActions = view.findViewById(R.id.dlgActions)
+        txtVersion.text = rel.name
+        if (downloadedApk?.exists() == true) btnDownload.text = "Kur"
+        btnDownload.setOnClickListener {
+            if (downloadedApk?.exists() == true) installDownloaded() else startUpdateDownload(rel)
         }
+        btnLater.setOnClickListener {
+            EmyPrefs.setDismissedCode(this, rel.code)
+            updateDialog?.dismiss()
+        }
+        val dialog = MaterialAlertDialogBuilder(this).setView(view).create()
+        dialog.setOnCancelListener {
+            if (!downloadingUpdate) EmyPrefs.setDismissedCode(this, rel.code)
+        }
+        dialog.setOnDismissListener {
+            updateDialog = null
+            dlgProgress = null
+            dlgStatus = null
+            dlgActions = null
+        }
+        updateDialog = dialog
+        dialog.show()
         UpdateCheck.fetchLatestRelease { info ->
             runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                renderLatestRelease(info)
+                if (isFinishing || isDestroyed || updateDialog !== dialog) return@runOnUiThread
+                if (info != null && info.tag.isNotBlank()) {
+                    txtSize.text = if (info.apkSize > 0) "%.1f MB".format(Locale("tr"), info.apkSize / 1_000_000.0) else "—"
+                    txtDate.text = formatGhDate(info.publishedAt).ifBlank { "—" }
+                    val notes = info.body.lineSequence()
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() && !it.startsWith("**Full Changelog**") }
+                        .joinToString("\n")
+                        .trim()
+                    if (notes.isNotBlank()) {
+                        txtNotes.visibility = View.VISIBLE
+                        txtNotes.text = notes.take(800)
+                    }
+                }
+            }
+        }
+        UpdateCheck.fetchCommits(1) { commits ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed || updateDialog !== dialog) return@runOnUiThread
+                commits.firstOrNull()?.let { llCommit.addView(commitRow(it)) }
             }
         }
     }
@@ -573,56 +536,6 @@ class MainActivity : AppCompatActivity() {
             }
             SimpleDateFormat("d MMM yyyy", Locale("tr")).format(inp.parse(iso)!!)
         }.getOrDefault(iso.take(10))
-    }
-
-    private fun renderLatestRelease(info: UpdateCheck.ReleaseInfo?) {
-        if (info == null || info.tag.isBlank()) {
-            txtLatestRelease.visibility = View.GONE
-            txtReleaseNotes.visibility = View.GONE
-            return
-        }
-        val ver = info.tag.removePrefix("android-")
-        val dateStr = formatGhDate(info.publishedAt)
-        txtLatestRelease.visibility = View.VISIBLE
-        txtLatestRelease.text = buildString {
-            append("Son sürüm: $ver")
-            if (dateStr.isNotBlank()) append(" · $dateStr")
-            if (info.apkSize > 0) append(" · %.1f MB".format(Locale.US, info.apkSize / 1_000_000.0))
-        }
-        val notes = info.body.lineSequence()
-            .map { it.trim() }
-            .filter { it.isNotBlank() && !it.startsWith("**Full Changelog**") }
-            .joinToString("\n")
-            .trim()
-        if (ver != EmyState.VERSION && notes.isNotBlank()) {
-            txtReleaseNotes.visibility = View.VISIBLE
-            txtReleaseNotes.text = notes.take(600)
-        } else {
-            txtReleaseNotes.visibility = View.GONE
-        }
-    }
-
-    private fun renderCommits(commits: List<UpdateCheck.CommitInfo>) {
-        llCommits.removeAllViews()
-        if (commits.isEmpty()) {
-            txtCommitsStatus.visibility = View.VISIBLE
-            txtCommitsStatus.text = "Commitler yüklenemedi. İnternet bağlantını kontrol edip Ayarlar sekmesini tekrar aç."
-            githubInfoLoaded = false
-            return
-        }
-        txtCommitsStatus.visibility = View.GONE
-        val density = resources.displayMetrics.density
-        commits.forEachIndexed { idx, c ->
-            if (idx > 0) {
-                val div = View(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (1 * density).toInt())
-                        .also { it.marginStart = (48 * density).toInt() }
-                    setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.md_outline_variant))
-                }
-                llCommits.addView(div)
-            }
-            llCommits.addView(commitRow(c))
-        }
     }
 
     private fun commitRow(c: UpdateCheck.CommitInfo): View {
@@ -811,7 +724,7 @@ class MainActivity : AppCompatActivity() {
         txtDnsFact.text = "DNS: ${EmyState.activeDnsName}"
         val last = EmyLog.snapshot().lastOrNull()
         txtLastFact.text = if (last != null) "Son kayıt: ${last.time} ${last.line}" else "Son kayıt: Henüz kayıt yok"
-        refreshUpdateCard()
+        maybeShowUpdatePopup()
     }
 
     private fun refreshLog() {
