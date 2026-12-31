@@ -571,7 +571,7 @@ class MainActivity : AppCompatActivity() {
         }
         circle.addView(avatarImg)
         if (c.avatarUrl.isNotBlank()) {
-            UpdateCheck.fetchAvatarCircle(c.avatarUrl) { bmp ->
+            UpdateCheck.fetchAvatarCircle(this, c.avatarUrl) { bmp ->
                 if (bmp != null) runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
                         avatarImg.setImageBitmap(bmp)

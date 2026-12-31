@@ -279,7 +279,7 @@ object UpdateCheck {
         )
         // Bildirim içeriği: yeni sürüm + o sürüme ait commit (hash, mesaj, yazan) + yazar avatarı
         val commit = fetchCommitForTagSync("android-${rel.name}")
-        val avatar = commit?.avatarUrl?.takeIf { it.isNotBlank() }?.let { loadAvatarBitmap(it) }
+        val avatar = commit?.avatarUrl?.takeIf { it.isNotBlank() }?.let { loadAvatarBitmap(ctx, it) }
             ?: commit?.author?.takeIf { it.isNotBlank() }?.let { monogramBitmap(ctx, it) }
         val title = "EMYDPI ${rel.name} çıktı"
         val msg = commit?.message?.takeIf { it.isNotBlank() } ?: "Yeni sürüm yayınlandı. Güncellemek için dokun."
@@ -343,11 +343,22 @@ object UpdateCheck {
     }
 
     private val avatarCache = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
+    private val avatarCacheTime = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val AVATAR_MEM_TTL_MS = TimeUnit.HOURS.toMillis(1)
+
+    private fun avatarFile(ctx: Context, url: String): File {
+        val dir = File(ctx.cacheDir, "avatars").apply { mkdirs() }
+        val key = MessageDigest.getInstance("SHA-256").digest(url.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return File(dir, "$key.img")
+    }
 
     private fun sizedAvatarUrl(url: String): String =
         if (url.contains('?')) "$url&size=144" else "$url?size=144"
 
-    private fun loadAvatarOnce(url: String): Bitmap? {
+    private data class AvatarFetch(val bmp: Bitmap? = null, val notModified: Boolean = false, val etag: String = "")
+
+    private fun loadAvatarOnce(url: String, etag: String): AvatarFetch {
         val c = try {
             (URL(sizedAvatarUrl(url)).openConnection() as HttpsURLConnection).apply {
                 connectTimeout = 15_000
@@ -355,42 +366,83 @@ object UpdateCheck {
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", "EMYDPI-Android")
                 setRequestProperty("Accept", "image/jpeg,image/png,*/*")
+                if (etag.isNotBlank()) setRequestProperty("If-None-Match", etag)
             }
         } catch (_: Exception) {
-            return null
+            return AvatarFetch()
         }
         try {
-            if (c.responseCode !in 200..299) return null
-            val bmp = c.inputStream.use { BitmapFactory.decodeStream(it) } ?: return null
-            return if (bmp.width > 144 || bmp.height > 144) Bitmap.createScaledBitmap(bmp, 144, 144, true) else bmp
+            if (c.responseCode == 304) return AvatarFetch(notModified = true)
+            if (c.responseCode !in 200..299) return AvatarFetch()
+            val bmp = c.inputStream.use { BitmapFactory.decodeStream(it) } ?: return AvatarFetch()
+            val scaled = if (bmp.width > 144 || bmp.height > 144) Bitmap.createScaledBitmap(bmp, 144, 144, true) else bmp
+            return AvatarFetch(scaled, etag = c.getHeaderField("ETag").orEmpty())
         } catch (_: Exception) {
-            return null
+            return AvatarFetch()
         } finally {
             c.disconnect()
         }
     }
 
-    private fun loadAvatarBitmap(url: String): Bitmap? {
-        avatarCache[url]?.let { return it }
-        var bmp: Bitmap? = null
+    private fun fetchAvatarBitmap(url: String, etag: String): AvatarFetch {
+        var r = AvatarFetch()
         var attempt = 0
-        while (attempt < 2 && bmp == null) {
-            bmp = loadAvatarOnce(url)
+        while (attempt < 2 && r.bmp == null && !r.notModified) {
+            r = loadAvatarOnce(url, etag)
             attempt++
-            if (bmp == null && attempt < 2) runCatching { Thread.sleep(400) }
+            if (r.bmp == null && !r.notModified && attempt < 2) runCatching { Thread.sleep(400) }
         }
-        if (bmp != null) avatarCache[url] = bmp
+        return r
+    }
+
+    private fun decodeAvatarFile(f: File): Bitmap? =
+        if (f.exists()) runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull() else null
+
+    private fun saveAvatarFile(f: File, bmp: Bitmap, etag: String) {
+        runCatching {
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            if (!tmp.renameTo(f)) tmp.copyTo(f, overwrite = true)
+            if (etag.isNotBlank()) File(f.parentFile, f.name + ".etag").writeText(etag)
+        }
+    }
+
+    /**
+     * Avatarı bellek + disk cache'inden verir; süre dolunca ETag ile doğrular.
+     * Avatar güncellenmişse sunucu yeni resmi döner ve cache yenilenir, değişmemişse 304 ile cache kullanılır.
+     */
+    private fun loadAvatarBitmap(ctx: Context, url: String): Bitmap? {
+        val appCtx = ctx.applicationContext
+        val now = System.currentTimeMillis()
+        val mem = avatarCache[url]
+        if (mem != null && now - (avatarCacheTime[url] ?: 0L) < AVATAR_MEM_TTL_MS) return mem
+        val file = avatarFile(appCtx, url)
+        val etagFile = File(file.parentFile, file.name + ".etag")
+        val etag = runCatching { if (etagFile.exists()) etagFile.readText().trim() else "" }.getOrDefault("")
+        val fetched = fetchAvatarBitmap(url, etag)
+        val bmp = when {
+            fetched.notModified -> decodeAvatarFile(file)
+            fetched.bmp != null -> {
+                saveAvatarFile(file, fetched.bmp, fetched.etag)
+                fetched.bmp
+            }
+            else -> decodeAvatarFile(file) // ağ yoksa eski cache
+        }
+        if (bmp != null) {
+            avatarCache[url] = bmp
+            avatarCacheTime[url] = now
+        }
         return bmp
     }
 
     /** UI listesi için avatarı arka planda çeker; sonucu daire kırpılmış [Bitmap] olarak bildirir. */
-    fun fetchAvatarCircle(url: String, done: (Bitmap?) -> Unit) {
+    fun fetchAvatarCircle(ctx: Context, url: String, done: (Bitmap?) -> Unit) {
         if (url.isBlank()) {
             done(null)
             return
         }
         exec.execute {
-            done(runCatching { loadAvatarBitmap(url)?.let { circleCrop(it) } }.getOrNull())
+            done(runCatching { loadAvatarBitmap(ctx, url)?.let { circleCrop(it) } }.getOrNull())
         }
     }
 
