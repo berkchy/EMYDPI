@@ -578,9 +578,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshUi() {
         val on = EmyState.running
-        statusDot.backgroundTintList = ColorStateList.valueOf(
-            ContextCompat.getColor(this, if (on) R.color.ok_green else R.color.text_muted)
-        )
+        // Durum noktası tonal: primary (çalışıyor) / error (hata) / outline (kapalı)
+        val dotColor = when {
+            on -> R.color.md_primary
+            EmyState.lastError != null -> R.color.md_error
+            else -> R.color.md_outline
+        }
+        statusDot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, dotColor))
         val error = EmyState.lastError
         txtStatusTitle.text = if (on) "Çalışıyor" else if (error != null) "Başlatılamadı" else "Kapalı"
         txtStatusSub.text = if (on) {
