@@ -880,12 +880,30 @@
                             android:textColor="@color/md_on_surface_variant"
                             android:textSize="13sp" />
 
-                        <RadioGroup
-                            android:id="@+id/rgModes"
+                        <com.google.android.material.textfield.TextInputLayout
+                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:paddingHorizontal="6dp"
-                            android:paddingVertical="4dp" />
+                            android:layout_marginTop="10dp"
+                            android:hint="DPI yöntemi"
+                            app:boxCornerRadiusBottomEnd="16dp"
+                            app:boxCornerRadiusBottomStart="16dp"
+                            app:boxCornerRadiusTopEnd="16dp"
+                            app:boxCornerRadiusTopStart="16dp"
+                            app:endIconMode="dropdown_menu"
+                            app:startIconDrawable="@drawable/ic_route"
+                            app:startIconTint="@color/md_primary">
+
+                            <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                                android:id="@+id/ddModes"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/googlesans_regular"
+                                android:inputType="none"
+                                android:maxLines="1"
+                                android:textColor="@color/md_on_surface"
+                                android:textSize="15sp" />
+                        </com.google.android.material.textfield.TextInputLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 

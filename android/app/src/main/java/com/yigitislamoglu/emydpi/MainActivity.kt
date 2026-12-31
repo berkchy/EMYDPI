@@ -15,20 +15,19 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
-import android.widget.RadioButton
-import android.widget.RadioGroup
+import android.widget.ArrayAdapter
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -63,7 +62,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var txtLogOutput: TextView
     private lateinit var scrollLog: ScrollView
 
-    private lateinit var rgModes: RadioGroup
     private lateinit var swAutoStart: SwitchMaterial
     private lateinit var btnBattery: MaterialButton
     private lateinit var btnUpdate: MaterialButton
@@ -140,8 +138,6 @@ class MainActivity : AppCompatActivity() {
         btnLogCopy = findViewById(R.id.btnLogCopy)
         txtLogOutput = findViewById(R.id.txtLogOutput)
         scrollLog = findViewById(R.id.scrollLog)
-
-        rgModes = findViewById(R.id.rgModes)
 
         swDiscord.isChecked = EmyPrefs.isDiscordEnabled(this)
         swRoblox.isChecked = EmyPrefs.isRobloxEnabled(this)
@@ -514,25 +510,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupModes() {
-        val cur = EmyPrefs.getMode(this)
-        rgModes.removeAllViews()
-        for ((key, title, desc) in DpiEngine.STRATEGY_INFO) {
-            val rb = RadioButton(this).apply {
-                text = "$title — $desc"
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
-                textSize = 13.5f
-                typeface = ResourcesCompat.getFont(this@MainActivity, R.font.googlesans_regular)
-                setPadding(8, 12, 8, 12)
-                minHeight = (52 * resources.displayMetrics.density).toInt()
-                tag = key
-                id = View.generateViewId()
-            }
-            rgModes.addView(rb)
-            if (key == cur) rgModes.check(rb.id)
-        }
-        rgModes.setOnCheckedChangeListener { group, checkedId ->
-            val rb = group.findViewById<RadioButton>(checkedId) ?: return@setOnCheckedChangeListener
-            val chosen = rb.tag as? String ?: return@setOnCheckedChangeListener
+        // M3 açılır menü: uzun yöntem listesi sayfayı uzatmaz, menü içinde kayar
+        val dd = findViewById<MaterialAutoCompleteTextView>(R.id.ddModes)
+        val entries = DpiEngine.STRATEGY_INFO
+        val labels = entries.map { (_, title, desc) -> "$title — $desc" }
+        dd.setAdapter(ArrayAdapter(this, R.layout.item_dropdown, labels))
+        val curIndex = entries.indexOfFirst { it.first == EmyPrefs.getMode(this) }.coerceAtLeast(0)
+        dd.setText(labels[curIndex], false)
+        dd.setOnItemClickListener { _, _, position, _ ->
+            val chosen = entries[position].first
+            dd.setText(labels[position], false)
             if (chosen != EmyPrefs.getMode(this)) {
                 EmyPrefs.setMode(this, chosen)
                 Toast.makeText(this, "Yöntem: $chosen", Toast.LENGTH_SHORT).show()
