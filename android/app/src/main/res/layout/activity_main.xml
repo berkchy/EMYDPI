@@ -38,11 +38,12 @@
                 android:text="EMYDPI"
                 android:textColor="@color/md_on_surface"
                 android:textSize="20sp"
-                android:textStyle="bold" />
+                android:fontFamily="@font/googlesans_bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="@font/googlesans_regular"
                 android:text="Yerel DPI / DNS atlatma"
                 android:textColor="@color/md_on_surface_variant"
                 android:textSize="12.5sp" />
@@ -52,12 +53,12 @@
             android:id="@+id/txtVersion"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_chip"
+            android:background="@drawable/bg_badge"
             android:paddingHorizontal="10dp"
             android:paddingVertical="4dp"
-            android:textColor="@color/md_primary"
+            android:textColor="@color/md_on_secondary_container"
             android:textSize="12sp"
-            android:textStyle="bold" />
+            android:fontFamily="@font/googlesans_bold" />
     </LinearLayout>
 
     <!-- Sayfa içerikleri -->
@@ -78,7 +79,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingHorizontal="16dp"
+                android:paddingHorizontal="20dp"
                 android:paddingTop="4dp"
                 android:paddingBottom="24dp">
 
@@ -117,18 +118,18 @@
                                 android:text="Hazır"
                                 android:textColor="@color/md_on_primary_container"
                                 android:textSize="22sp"
-                                android:textStyle="bold" />
+                                android:fontFamily="@font/googlesans_bold" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:background="@drawable/bg_chip_primary"
+                                android:background="@drawable/bg_badge"
                                 android:paddingHorizontal="10dp"
                                 android:paddingVertical="4dp"
                                 android:text="Yerel VPN"
-                                android:textColor="@color/md_on_primary"
+                                android:textColor="@color/md_on_secondary_container"
                                 android:textSize="11sp"
-                                android:textStyle="bold" />
+                                android:fontFamily="@font/googlesans_bold" />
                         </LinearLayout>
 
                         <TextView
@@ -136,6 +137,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
+                            android:fontFamily="@font/googlesans_regular"
                             android:lineSpacingExtra="3dp"
                             android:text="Başlat'a dokun; yalnızca seçtiğin uygulamalar yerel DPI/DNS atlatmadan geçer."
                             android:textColor="@color/md_on_primary_container"
@@ -150,7 +152,7 @@
                             android:text="Başlat"
                             android:textColor="@color/md_on_primary"
                             android:textSize="16sp"
-                            android:textStyle="bold"
+                            android:fontFamily="@font/googlesans_bold"
                             app:backgroundTint="@color/md_primary"
                             app:icon="@drawable/ic_power"
                             app:iconPadding="10dp"
@@ -184,7 +186,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="18dp">
+                        android:paddingHorizontal="20dp"
+                        android:paddingVertical="16dp">
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -193,16 +196,16 @@
                             android:orientation="horizontal">
 
                             <FrameLayout
-                                android:layout_width="42dp"
-                                android:layout_height="42dp"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
                                 android:background="@drawable/bg_icon_chip">
 
                                 <ImageView
-                                    android:layout_width="22dp"
-                                    android:layout_height="22dp"
+                                    android:layout_width="20dp"
+                                    android:layout_height="20dp"
                                     android:layout_gravity="center"
                                     android:contentDescription="@null"
-                                    android:tint="@color/md_primary"
+                                    android:tint="@color/md_on_secondary_container"
                                     app:srcCompat="@drawable/ic_apps" />
                             </FrameLayout>
 
@@ -219,81 +222,168 @@
                                     android:text="Uygulamalar"
                                     android:textColor="@color/md_on_surface"
                                     android:textSize="16sp"
-                                    android:textStyle="bold" />
+                                    android:fontFamily="@font/googlesans_bold" />
 
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="Diğer uygulamalar ve oyun pingi etkilenmez."
+                                    android:fontFamily="@font/googlesans_regular"
+                                     android:text="Diğer uygulamalar ve oyun pingi etkilenmez."
                                     android:textColor="@color/md_on_surface_variant"
                                     android:textSize="12.5sp" />
                             </LinearLayout>
                         </LinearLayout>
 
-                        <com.google.android.material.switchmaterial.SwitchMaterial
-                            android:id="@+id/swDiscord"
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
-                            android:minHeight="48dp"
-                            android:text="@string/app_discord"
-                            android:textColor="@color/md_on_surface"
-                            android:textSize="15sp" />
+                            android:gravity="center_vertical"
+                            android:minHeight="56dp"
+                            android:orientation="horizontal">
 
-                        <TextView
-                            style="@style/Widget.EMYDPI.Caption"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="52dp"
-                            android:text="@string/app_discord_desc" />
+                            <ImageView
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
+                                android:contentDescription="@null"
+                                app:srcCompat="@drawable/ic_app_discord" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:id="@+id/txtDiscordName"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="@font/googlesans_medium"
+                                    android:text="@string/app_discord"
+                                    android:textColor="@color/md_on_surface"
+                                    android:textSize="15sp" />
+
+                                <TextView
+                                    style="@style/Widget.EMYDPI.Caption"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:text="@string/app_discord_desc" />
+                            </LinearLayout>
+
+                            <com.google.android.material.switchmaterial.SwitchMaterial
+                                android:id="@+id/swDiscord"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:minHeight="48dp" />
+                        </LinearLayout>
 
                         <View
                             android:layout_width="match_parent"
                             android:layout_height="1dp"
-                            android:layout_marginStart="52dp"
+                            android:layout_marginStart="42dp"
                             android:layout_marginTop="12dp"
                             android:background="@color/md_outline_variant" />
 
-                        <com.google.android.material.switchmaterial.SwitchMaterial
-                            android:id="@+id/swRoblox"
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
-                            android:minHeight="48dp"
-                            android:text="@string/app_roblox"
-                            android:textColor="@color/md_on_surface"
-                            android:textSize="15sp" />
+                            android:gravity="center_vertical"
+                            android:minHeight="56dp"
+                            android:orientation="horizontal">
 
-                        <TextView
-                            style="@style/Widget.EMYDPI.Caption"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="52dp"
-                            android:text="@string/app_roblox_desc" />
+                            <ImageView
+                                android:layout_width="30dp"
+                                android:layout_height="30dp"
+                                android:contentDescription="@null"
+                                app:srcCompat="@drawable/ic_app_roblox" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:id="@+id/txtRobloxName"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="@font/googlesans_medium"
+                                    android:text="@string/app_roblox"
+                                    android:textColor="@color/md_on_surface"
+                                    android:textSize="15sp" />
+
+                                <TextView
+                                    style="@style/Widget.EMYDPI.Caption"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:text="@string/app_roblox_desc" />
+                            </LinearLayout>
+
+                            <com.google.android.material.switchmaterial.SwitchMaterial
+                                android:id="@+id/swRoblox"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:minHeight="48dp" />
+                        </LinearLayout>
 
                         <View
                             android:layout_width="match_parent"
                             android:layout_height="1dp"
-                            android:layout_marginStart="52dp"
+                            android:layout_marginStart="42dp"
                             android:layout_marginTop="12dp"
                             android:background="@color/md_outline_variant" />
 
-                        <com.google.android.material.switchmaterial.SwitchMaterial
-                            android:id="@+id/swBrowsers"
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
-                            android:minHeight="48dp"
-                            android:text="@string/app_browsers"
-                            android:textColor="@color/md_on_surface"
-                            android:textSize="15sp" />
+                            android:gravity="center_vertical"
+                            android:minHeight="56dp"
+                            android:orientation="horizontal">
 
-                        <TextView
-                            style="@style/Widget.EMYDPI.Caption"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="52dp"
-                            android:text="@string/app_browsers_desc" />
+                            <ImageView
+                                android:layout_width="28dp"
+                                android:layout_height="28dp"
+                                android:layout_marginStart="1dp"
+                                android:contentDescription="@null"
+                                android:tint="@color/md_on_surface_variant"
+                                app:srcCompat="@drawable/ic_dns" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:id="@+id/txtBrowsersName"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="@font/googlesans_medium"
+                                    android:text="@string/app_browsers"
+                                    android:textColor="@color/md_on_surface"
+                                    android:textSize="15sp" />
+
+                                <TextView
+                                    style="@style/Widget.EMYDPI.Caption"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:text="@string/app_browsers_desc" />
+                            </LinearLayout>
+
+                            <com.google.android.material.switchmaterial.SwitchMaterial
+                                android:id="@+id/swBrowsers"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:minHeight="48dp" />
+                        </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -316,15 +406,23 @@
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
-                            <ImageView
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:contentDescription="@null"
-                                android:tint="@color/md_primary"
-                                app:srcCompat="@drawable/ic_route" />
+                            <FrameLayout
+                                android:layout_width="36dp"
+                                android:layout_height="36dp"
+                                android:background="@drawable/bg_icon_chip">
+
+                                <ImageView
+                                    android:layout_width="18dp"
+                                    android:layout_height="18dp"
+                                    android:layout_gravity="center"
+                                    android:contentDescription="@null"
+                                    android:tint="@color/md_on_secondary_container"
+                                    app:srcCompat="@drawable/ic_route" />
+                            </FrameLayout>
 
                             <TextView
                                 android:id="@+id/txtModeFact"
+                                android:fontFamily="@font/googlesans_regular"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="12dp"
@@ -343,15 +441,23 @@
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
-                            <ImageView
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:contentDescription="@null"
-                                android:tint="@color/md_primary"
-                                app:srcCompat="@drawable/ic_dns" />
+                            <FrameLayout
+                                android:layout_width="36dp"
+                                android:layout_height="36dp"
+                                android:background="@drawable/bg_icon_chip">
+
+                                <ImageView
+                                    android:layout_width="18dp"
+                                    android:layout_height="18dp"
+                                    android:layout_gravity="center"
+                                    android:contentDescription="@null"
+                                    android:tint="@color/md_on_secondary_container"
+                                    app:srcCompat="@drawable/ic_dns" />
+                            </FrameLayout>
 
                             <TextView
                                 android:id="@+id/txtDnsFact"
+                                android:fontFamily="@font/googlesans_regular"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="12dp"
@@ -370,15 +476,23 @@
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
-                            <ImageView
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:contentDescription="@null"
-                                android:tint="@color/md_primary"
-                                app:srcCompat="@drawable/ic_history" />
+                            <FrameLayout
+                                android:layout_width="36dp"
+                                android:layout_height="36dp"
+                                android:background="@drawable/bg_icon_chip">
+
+                                <ImageView
+                                    android:layout_width="18dp"
+                                    android:layout_height="18dp"
+                                    android:layout_gravity="center"
+                                    android:contentDescription="@null"
+                                    android:tint="@color/md_on_secondary_container"
+                                    app:srcCompat="@drawable/ic_history" />
+                            </FrameLayout>
 
                             <TextView
                                 android:id="@+id/txtLastFact"
+                                android:fontFamily="@font/googlesans_regular"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="12dp"
@@ -400,7 +514,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="20dp"
             android:paddingTop="4dp"
             android:paddingBottom="16dp"
             android:visibility="gone">
@@ -427,6 +541,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:lineSpacingExtra="3dp"
+                        android:fontFamily="@font/googlesans_regular"
                         android:text="9 şifreli DNS, 19 DPI yöntemi ve Discord/Roblox uç noktalarını hattında dener."
                         android:textColor="@color/md_on_surface_variant"
                         android:textSize="13.5sp" />
@@ -446,7 +561,7 @@
                             android:text="Testi başlat"
                             android:textColor="@color/md_on_primary"
                             android:textSize="14sp"
-                            android:textStyle="bold"
+                            android:fontFamily="@font/googlesans_bold"
                             app:backgroundTint="@color/md_primary"
                             app:icon="@drawable/ic_nav_test"
                             app:iconPadding="8dp"
@@ -516,7 +631,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="20dp"
             android:paddingTop="4dp"
             android:paddingBottom="16dp"
             android:visibility="gone">
@@ -598,7 +713,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingHorizontal="16dp"
+                android:paddingHorizontal="20dp"
                 android:paddingTop="4dp"
                 android:paddingBottom="24dp">
 
@@ -613,7 +728,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
-                    android:text="OTOMATİK ÇALIŞMA" />
+                    android:text="Otomatik çalışma" />
 
                 <com.google.android.material.card.MaterialCardView
                     style="@style/Widget.EMYDPI.Card"
@@ -625,10 +740,12 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:paddingHorizontal="20dp"
+                            android:paddingVertical="16dp">
 
                         <com.google.android.material.switchmaterial.SwitchMaterial
                             android:id="@+id/swAutoStart"
+                            android:fontFamily="@font/googlesans_medium"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="48dp"
@@ -687,7 +804,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
-                    android:text="BAĞLANTI" />
+                    android:text="Bağlantı" />
 
                 <com.google.android.material.card.MaterialCardView
                     style="@style/Widget.EMYDPI.Card"
@@ -699,7 +816,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:paddingHorizontal="20dp"
+                            android:paddingVertical="16dp">
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnDns"
@@ -718,6 +836,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
                             android:layout_marginBottom="2dp"
+                            android:fontFamily="@font/googlesans_regular"
                             android:text="Yöntemi Otomatik'te bırak. Elle seçim yalnızca sorun gidermek içindir."
                             android:textColor="@color/md_on_surface_variant"
                             android:textSize="13sp" />
@@ -736,7 +855,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
-                    android:text="GÜNCELLEME" />
+                    android:text="Güncelleme" />
 
                 <com.google.android.material.card.MaterialCardView
                     style="@style/Widget.EMYDPI.Card"
@@ -748,10 +867,12 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:paddingHorizontal="20dp"
+                            android:paddingVertical="16dp">
 
                         <com.google.android.material.switchmaterial.SwitchMaterial
                             android:id="@+id/swUpdateNotice"
+                            android:fontFamily="@font/googlesans_medium"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="48dp"
@@ -801,7 +922,7 @@
         android:id="@+id/bottomNav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/md_surface_container"
+        android:background="@color/md_surface"
         app:itemIconTint="@color/nav_item_color"
         app:itemTextColor="@color/nav_item_color"
         app:labelVisibilityMode="labeled"

@@ -23,6 +23,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomnavigation.BottomNavigationView
@@ -383,6 +384,7 @@ class MainActivity : AppCompatActivity() {
                 text = "$title — $desc"
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
                 textSize = 13.5f
+                typeface = ResourcesCompat.getFont(this@MainActivity, R.font.googlesans_regular)
                 setPadding(8, 12, 8, 12)
                 minHeight = (52 * resources.displayMetrics.density).toInt()
                 tag = key
@@ -428,12 +430,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showMissingApps() {
-        fun mark(sw: SwitchMaterial, base: Int, pkgs: List<String>) {
-            sw.text = getString(base) + if (EmyVpnService.anyInstalled(this, pkgs)) "" else " · yüklü değil"
+        fun mark(titleId: Int, base: Int, pkgs: List<String>) {
+            findViewById<TextView>(titleId).text =
+                getString(base) + if (EmyVpnService.anyInstalled(this, pkgs)) "" else " · yüklü değil"
         }
-        mark(swDiscord, R.string.app_discord, EmyVpnService.DISCORD_PKGS)
-        mark(swRoblox, R.string.app_roblox, EmyVpnService.ROBLOX_PKGS)
-        mark(swBrowsers, R.string.app_browsers, EmyVpnService.BROWSER_PKGS)
+        mark(R.id.txtDiscordName, R.string.app_discord, EmyVpnService.DISCORD_PKGS)
+        mark(R.id.txtRobloxName, R.string.app_roblox, EmyVpnService.ROBLOX_PKGS)
+        mark(R.id.txtBrowsersName, R.string.app_browsers, EmyVpnService.BROWSER_PKGS)
     }
 
     private fun refreshUi() {

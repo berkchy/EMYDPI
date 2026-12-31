@@ -12,13 +12,13 @@
         <path
             android:pathData="M21.63,17.09 A7.25,7.25 0 1 1 14.91,10.37"
             android:strokeWidth="3.1"
-            android:strokeColor="@color/md_on_primary"
+            android:strokeColor="#FFFFFF"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />
         <path
             android:pathData="M14.4,17.6 L24.75,7.25 M18.45,7.25 L24.75,7.25 L24.75,13.55"
             android:strokeWidth="3.3"
-            android:strokeColor="@color/md_on_primary"
+            android:strokeColor="#FFFFFF"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />
     </group>

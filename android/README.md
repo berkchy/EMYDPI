@@ -35,7 +35,7 @@ Adım adım anlatım ve sorun çözümleri: **[Kurulum rehberi](KURULUM.md)**
 
 JDK 17, Android SDK 36 ve Gradle 8.13 gerekir.
 
-**Tasarım:** Material 3 (mavi şema; açık/koyu tema sistemle değişir), Android 16 (API 36) hedefiyle kenardan kenara yerleşim, uyarlanabilir uygulama simgesi ve sistem açılış ekranı.
+**Tasarım:** Material 3 — patcher projesiyle aynı `#5D7DF2` tohumu, Google Sans, 28dp kartlar (açık/koyu tema sistemle değişir), Android 16 (API 36) hedefiyle kenardan kenara yerleşim, `#101010` arka planlı uyarlanabilir uygulama simgesi ve sistem açılış ekranı.
 
 ```bash
 cd android

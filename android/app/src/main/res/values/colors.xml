@@ -1,43 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material 3 mavi renk şeması (açık tema) + eski isimlere eşlenen takma adlar -->
+<!-- Material 3 renk şeması (açık) — patcher projesiyle aynı #5D7DF2 tohumu -->
 <resources>
-    <color name="md_primary">#0061A4</color>
+    <color name="md_primary">#4F62A6</color>
     <color name="md_on_primary">#FFFFFF</color>
-    <color name="md_primary_container">#D1E4FF</color>
-    <color name="md_on_primary_container">#001D36</color>
-    <color name="md_secondary">#535F70</color>
+    <color name="md_primary_container">#C9D0ED</color>
+    <color name="md_on_primary_container">#141B33</color>
+    <color name="md_secondary">#525080</color>
     <color name="md_on_secondary">#FFFFFF</color>
-    <color name="md_secondary_container">#D7E3F7</color>
-    <color name="md_on_secondary_container">#101C2B</color>
-    <color name="md_tertiary">#00696D</color>
+    <color name="md_secondary_container">#CFCEEB</color>
+    <color name="md_on_secondary_container">#070533</color>
+    <color name="md_tertiary">#6A5080</color>
     <color name="md_on_tertiary">#FFFFFF</color>
-    <color name="md_tertiary_container">#C4E7E5</color>
-    <color name="md_on_tertiary_container">#00201F</color>
+    <color name="md_tertiary_container">#DDCEEB</color>
+    <color name="md_on_tertiary_container">#1E0F2E</color>
     <color name="md_error">#BA1A1A</color>
     <color name="md_on_error">#FFFFFF</color>
     <color name="md_error_container">#FFDAD6</color>
     <color name="md_on_error_container">#410002</color>
-    <color name="md_surface">#F8F9FF</color>
-    <color name="md_on_surface">#191C20</color>
-    <color name="md_surface_variant">#DFE2EB</color>
-    <color name="md_on_surface_variant">#42474E</color>
+    <color name="md_surface">#F7F8FC</color>
+    <color name="md_on_surface">#1D1B20</color>
+    <color name="md_surface_variant">#CFD3E6</color>
+    <color name="md_on_surface_variant">#49454F</color>
     <color name="md_surface_container_lowest">#FFFFFF</color>
-    <color name="md_surface_container_low">#EFF3FA</color>
-    <color name="md_surface_container">#E9EEF6</color>
-    <color name="md_surface_container_high">#E2E8F2</color>
-    <color name="md_surface_container_highest">#DCE3ED</color>
-    <color name="md_outline">#727780</color>
-    <color name="md_outline_variant">#C0C6D6</color>
-    <color name="md_inverse_surface">#2D3136</color>
-    <color name="md_inverse_on_surface">#F0F0F4</color>
-    <color name="md_inverse_primary">#A6C8FF</color>
+    <color name="md_surface_container_low">#F0F2F7</color>
+    <color name="md_surface_container">#E9EBF2</color>
+    <color name="md_surface_container_high">#E1E3EB</color>
+    <color name="md_surface_container_highest">#DADCE3</color>
+    <color name="md_outline">#71737A</color>
+    <color name="md_outline_variant">#C0C4D1</color>
+    <color name="md_inverse_surface">#1D1B20</color>
+    <color name="md_inverse_on_surface">#F7F8FC</color>
+    <color name="md_inverse_primary">#AFBEF2</color>
+
+    <!-- Uygulama logosu / açılış ekranı arka planı -->
+    <color name="launcher_bg">#101010</color>
 
     <!-- Eski isimler (kod/layout uyumu için tutulur) -->
     <color name="bg_root">@color/md_surface</color>
-    <color name="bg_card">@color/md_surface_container_low</color>
+    <color name="bg_card">@color/md_surface_container</color>
     <color name="bg_card_border">@color/md_outline_variant</color>
     <color name="accent">@color/md_primary</color>
-    <color name="accent_dark">#004786</color>
+    <color name="accent_dark">@color/md_primary_container</color>
     <color name="ok_green">#146C43</color>
     <color name="ok_text">#146C43</color>
     <color name="bad_red">#BA1A1A</color>
