@@ -17,7 +17,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.BaseAdapter
+import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -680,10 +680,7 @@ class MainActivity : AppCompatActivity() {
         val dd = findViewById<MaterialAutoCompleteTextView>(R.id.ddModes)
         val entries = DpiEngine.STRATEGY_INFO
         val labels = entries.map { (_, title, desc) -> "$title — $desc" }
-        val adapter = object : BaseAdapter() {
-            override fun getCount() = entries.size
-            override fun getItem(position: Int): Any = labels[position]
-            override fun getItemId(position: Int) = position.toLong()
+        val adapter = object : ArrayAdapter<String>(this, R.layout.item_dropdown, labels) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val v = convertView ?: layoutInflater.inflate(R.layout.item_dropdown, parent, false)
                 v.findViewById<ImageView>(R.id.itemIcon).setImageResource(iconForMode(entries[position].first))
