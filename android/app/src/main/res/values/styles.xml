@@ -47,21 +47,21 @@
     </style>
 
     <!-- Bölüm başlığı -->
-    <style name="Widget.EMYDPI.SectionLabel">
+    <style name="Widget.EMYDPI.SectionLabel" parent="">
         <item name="android:textColor">@color/md_primary</item>
         <item name="android:textSize">13sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:letterSpacing">0.08</item>
     </style>
 
-    <style name="Widget.EMYDPI.PageTitle">
+    <style name="Widget.EMYDPI.PageTitle" parent="">
         <item name="android:textColor">@color/md_on_surface</item>
         <item name="android:textSize">22sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:letterSpacing">0</item>
     </style>
 
-    <style name="Widget.EMYDPI.Caption">
+    <style name="Widget.EMYDPI.Caption" parent="">
         <item name="android:textColor">@color/md_on_surface_variant</item>
         <item name="android:textSize">12.5sp</item>
     </style>
