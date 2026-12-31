@@ -1,2 +1,5 @@
 -keep class hev.htproxy.** { *; }
--keep class com.yigitislamoglu.emydpi.** { *; }
+# JNI giriş noktaları (varsa) küçültmeden koru
+-keepclasseswithmembernames class * {
+    native <methods>;
+}

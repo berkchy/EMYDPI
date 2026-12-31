@@ -15,8 +15,11 @@ android {
         versionName = "3.2.0"
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            // En hafif paket: yalnızca arm64-v8a (Android 10+ cihazların neredeyse tamamı 64-bit)
+            abiFilters += listOf("arm64-v8a")
         }
+        // Yalnızca Türkçe/İngilizce kaynaklar (kitaplıkların diğer dillerini pakete alma)
+        resourceConfigurations += listOf("tr", "en")
     }
 
     signingConfigs {
@@ -33,16 +36,15 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // En hafif release: R8 küçültme + kullanılmayan kaynakları at
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // Asla debug imzası yok: release anahtarı yoksa imzasız kalır (CI bunu hata ile durdurur)
             signingConfig = signingConfigs.findByName("release")
-                ?: signingConfigs.getByName("debug")
-        }
-        debug {
-            applicationIdSuffix = ".debug"
         }
     }
 

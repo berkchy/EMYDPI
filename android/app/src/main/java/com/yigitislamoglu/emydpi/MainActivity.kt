@@ -490,7 +490,7 @@ class MainActivity : AppCompatActivity() {
             btnCheckUpdate.icon = ContextCompat.getDrawable(this, R.drawable.ic_download)
             btnCheckUpdate.backgroundTintList = ColorStateList.valueOf(primary)
             btnCheckUpdate.setTextColor(onPrimary)
-            btnCheckUpdate.iconTintList = ColorStateList.valueOf(onPrimary)
+            btnCheckUpdate.setIconTint(ColorStateList.valueOf(onPrimary))
             btnCheckUpdate.setStrokeColor(ColorStateList.valueOf(primary))
         } else {
             txtUpdateStatus.text = "Güncelsiniz"
@@ -505,7 +505,7 @@ class MainActivity : AppCompatActivity() {
             btnCheckUpdate.icon = ContextCompat.getDrawable(this, R.drawable.ic_refresh)
             btnCheckUpdate.backgroundTintList = null
             btnCheckUpdate.setTextColor(primary)
-            btnCheckUpdate.iconTintList = ColorStateList.valueOf(primary)
+            btnCheckUpdate.setIconTint(ColorStateList.valueOf(primary))
             btnCheckUpdate.setStrokeColor(ColorStateList.valueOf(primary))
         }
     }
