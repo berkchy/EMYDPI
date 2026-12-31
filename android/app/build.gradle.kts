@@ -11,8 +11,8 @@ android {
         applicationId = "com.yigitislamoglu.emydpi"
         minSdk = 29
         targetSdk = 36
-        versionCode = 14
-        versionName = "3.2.7"
+        versionCode = 15
+        versionName = "3.2.8"
 
         ndk {
             // En hafif paket: yalnızca arm64-v8a (Android 10+ cihazların neredeyse tamamı 64-bit)

@@ -1,36 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material 3 renk şeması (açık) — patcher projesiyle aynı #5D7DF2 tohumu -->
+<!-- Material 3 renk şeması (açık) — yakut #E03A58 / gül #B86B78 / bronz #D49A6A tohumları -->
 <resources>
-    <color name="md_primary">#4F62A6</color>
+    <color name="md_primary">#E03A58</color>
     <color name="md_on_primary">#FFFFFF</color>
-    <color name="md_primary_container">#C9D0ED</color>
-    <color name="md_on_primary_container">#141B33</color>
-    <color name="md_secondary">#525080</color>
+    <color name="md_primary_container">#EDC1C9</color>
+    <color name="md_on_primary_container">#330F16</color>
+    <color name="md_secondary">#B86B78</color>
     <color name="md_on_secondary">#FFFFFF</color>
-    <color name="md_secondary_container">#CFCEEB</color>
-    <color name="md_on_secondary_container">#070533</color>
-    <color name="md_tertiary">#6A5080</color>
-    <color name="md_on_tertiary">#FFFFFF</color>
-    <color name="md_tertiary_container">#DDCEEB</color>
-    <color name="md_on_tertiary_container">#1E0F2E</color>
+    <color name="md_secondary_container">#EBD3D7</color>
+    <color name="md_on_secondary_container">#33050D</color>
+    <color name="md_tertiary">#D49A6A</color>
+    <color name="md_on_tertiary">#331A05</color>
+    <color name="md_tertiary_container">#EBDED3</color>
+    <color name="md_on_tertiary_container">#331A05</color>
     <color name="md_error">#BA1A1A</color>
     <color name="md_on_error">#FFFFFF</color>
     <color name="md_error_container">#FFDAD6</color>
     <color name="md_on_error_container">#410002</color>
-    <color name="md_surface">#F7F8FC</color>
-    <color name="md_on_surface">#1D1B20</color>
-    <color name="md_surface_variant">#CFD3E6</color>
-    <color name="md_on_surface_variant">#49454F</color>
+    <color name="md_surface">#FCF7F8</color>
+    <color name="md_on_surface">#20181B</color>
+    <color name="md_surface_variant">#E6CFD3</color>
+    <color name="md_on_surface_variant">#594348</color>
     <color name="md_surface_container_lowest">#FFFFFF</color>
-    <color name="md_surface_container_low">#F0F2F7</color>
-    <color name="md_surface_container">#E9EBF2</color>
-    <color name="md_surface_container_high">#E1E3EB</color>
-    <color name="md_surface_container_highest">#DADCE3</color>
-    <color name="md_outline">#71737A</color>
-    <color name="md_outline_variant">#C0C4D1</color>
-    <color name="md_inverse_surface">#1D1B20</color>
-    <color name="md_inverse_on_surface">#F7F8FC</color>
-    <color name="md_inverse_primary">#AFBEF2</color>
+    <color name="md_surface_container_low">#F7F0F1</color>
+    <color name="md_surface_container">#F2E9EA</color>
+    <color name="md_surface_container_high">#EBE1E3</color>
+    <color name="md_surface_container_highest">#E3DADC</color>
+    <color name="md_outline">#7A7172</color>
+    <color name="md_outline_variant">#D1C0C3</color>
+    <color name="md_inverse_surface">#20181B</color>
+    <color name="md_inverse_on_surface">#FCF7F8</color>
+    <color name="md_inverse_primary">#F2A1B0</color>
 
     <!-- Uygulama logosu / açılış ekranı arka planı -->
     <color name="launcher_bg">#101010</color>

@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -238,6 +240,7 @@ object UpdateCheck {
         // Bildirim içeriği: yeni sürüm + o sürüme ait commit (hash, mesaj, yazan) + yazar avatarı
         val commit = fetchCommitForTagSync("android-${rel.name}")
         val avatar = commit?.avatarUrl?.takeIf { it.isNotBlank() }?.let { loadAvatarBitmap(it) }
+            ?: commit?.author?.takeIf { it.isNotBlank() }?.let { monogramBitmap(ctx, it) }
         val title = "EMYDPI ${rel.name} çıktı"
         val msg = commit?.message?.takeIf { it.isNotBlank() } ?: "Yeni sürüm yayınlandı. Güncellemek için dokun."
         val big = buildString {
@@ -284,20 +287,34 @@ object UpdateCheck {
             val txt = get("https://api.github.com/repos/$REPO/commits/${Uri.encode(tag)}", "application/vnd.github+json")
             if (!txt.isNullOrBlank()) parseCommit(JSONObject(txt)) else null
         }.getOrNull()
-        if (byTag != null) return byTag
-        return runCatching {
+        val result = byTag ?: runCatching {
             val arr = JSONArray(get("https://api.github.com/repos/$REPO/commits?per_page=1", "application/vnd.github+json"))
             if (arr.length() > 0) parseCommit(arr.getJSONObject(0)) else null
         }.getOrNull()
+        // Commit yazarının avatarı yoksa profil adına göre kullanıcıdan tamamla
+        if (result != null && result.avatarUrl.isBlank() && result.author.isNotBlank()) {
+            val av = runCatching {
+                val txt = get("https://api.github.com/users/${Uri.encode(result.author)}", "application/vnd.github+json")
+                if (!txt.isNullOrBlank()) JSONObject(txt).optString("avatar_url") else ""
+            }.getOrNull().orEmpty()
+            if (av.isNotBlank()) return result.copy(avatarUrl = av)
+        }
+        return result
     }
 
-    private fun loadAvatarBitmap(url: String): Bitmap? {
+    private val avatarCache = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
+
+    private fun sizedAvatarUrl(url: String): String =
+        if (url.contains('?')) "$url&size=144" else "$url?size=144"
+
+    private fun loadAvatarOnce(url: String): Bitmap? {
         val c = try {
-            (URL(url).openConnection() as HttpsURLConnection).apply {
-                connectTimeout = 6000
-                readTimeout = 6000
+            (URL(sizedAvatarUrl(url)).openConnection() as HttpsURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 15_000
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", "EMYDPI-Android")
+                setRequestProperty("Accept", "image/jpeg,image/png,*/*")
             }
         } catch (_: Exception) {
             return null
@@ -311,6 +328,62 @@ object UpdateCheck {
         } finally {
             c.disconnect()
         }
+    }
+
+    private fun loadAvatarBitmap(url: String): Bitmap? {
+        avatarCache[url]?.let { return it }
+        var bmp: Bitmap? = null
+        var attempt = 0
+        while (attempt < 2 && bmp == null) {
+            bmp = loadAvatarOnce(url)
+            attempt++
+            if (bmp == null && attempt < 2) runCatching { Thread.sleep(400) }
+        }
+        if (bmp != null) avatarCache[url] = bmp
+        return bmp
+    }
+
+    /** UI listesi için avatarı arka planda çeker; sonucu daire kırpılmış [Bitmap] olarak bildirir. */
+    fun fetchAvatarCircle(url: String, done: (Bitmap?) -> Unit) {
+        if (url.isBlank()) {
+            done(null)
+            return
+        }
+        exec.execute {
+            done(runCatching { loadAvatarBitmap(url)?.let { circleCrop(it) } }.getOrNull())
+        }
+    }
+
+    private fun circleCrop(src: Bitmap): Bitmap {
+        val size = minOf(src.width, src.height)
+        val x = (src.width - size) / 2
+        val y = (src.height - size) / 2
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+        paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
+        canvas.drawBitmap(src, -x.toFloat(), -y.toFloat(), paint)
+        return out
+    }
+
+    /** Avatar indirilemezse yazarın baş harfiyle tonal bir yer tutucu üretir. */
+    fun monogramBitmap(ctx: Context, name: String): Bitmap {
+        val size = 144
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val bg = Paint().apply { color = ContextCompat.getColor(ctx, R.color.md_primary_container) }
+        canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), bg)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ContextCompat.getColor(ctx, R.color.md_on_primary_container)
+            textSize = 64f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        val initial = name.trim().take(1).uppercase().ifBlank { "E" }
+        val y = size / 2f - (paint.descent() + paint.ascent()) / 2f
+        canvas.drawText(initial, size / 2f, y, paint)
+        return bmp
     }
 
     /** Güncelleme kurulduysa eski bildirimi kaldır. */

@@ -649,6 +649,24 @@ class MainActivity : AppCompatActivity() {
             )
         }
         circle.addView(initial)
+        // Yazarın gerçek profil resmi (varsa) baş harfin üzerine gelir
+        val avatarImg = ImageView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(dp(36), dp(36))
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            visibility = View.GONE
+            contentDescription = null
+        }
+        circle.addView(avatarImg)
+        if (c.avatarUrl.isNotBlank()) {
+            UpdateCheck.fetchAvatarCircle(c.avatarUrl) { bmp ->
+                if (bmp != null) runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        avatarImg.setImageBitmap(bmp)
+                        avatarImg.visibility = View.VISIBLE
+                    }
+                }
+            }
+        }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
