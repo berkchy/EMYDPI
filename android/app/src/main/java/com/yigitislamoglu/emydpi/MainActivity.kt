@@ -17,7 +17,8 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
+import android.widget.BaseAdapter
+import android.widget.ImageView
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -665,12 +666,35 @@ class MainActivity : AppCompatActivity() {
         return row
     }
 
+    private fun iconForMode(key: String): Int = when {
+        key == "auto" -> R.drawable.ic_autofix
+        key.startsWith("split") -> R.drawable.ic_split
+        key.startsWith("tlsrec") -> R.drawable.ic_cut
+        key.startsWith("oob") || key.startsWith("disoob") -> R.drawable.ic_bolt
+        key.startsWith("disorder") -> R.drawable.ic_shuffle
+        else -> R.drawable.ic_tile
+    }
+
     private fun setupModes() {
-        // M3 açılır menü: uzun yöntem listesi sayfayı uzatmaz, menü içinde kayar
+        // M3 açılır menü: ikonlu öğeler, en fazla 4 öğe görünür ve aşağı açılır; liste kendi içinde kayar
         val dd = findViewById<MaterialAutoCompleteTextView>(R.id.ddModes)
         val entries = DpiEngine.STRATEGY_INFO
         val labels = entries.map { (_, title, desc) -> "$title — $desc" }
-        dd.setAdapter(ArrayAdapter(this, R.layout.item_dropdown, labels))
+        val adapter = object : BaseAdapter() {
+            override fun getCount() = entries.size
+            override fun getItem(position: Int): Any = labels[position]
+            override fun getItemId(position: Int) = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = convertView ?: layoutInflater.inflate(R.layout.item_dropdown, parent, false)
+                v.findViewById<ImageView>(R.id.itemIcon).setImageResource(iconForMode(entries[position].first))
+                v.findViewById<TextView>(R.id.itemText).text = labels[position]
+                return v
+            }
+        }
+        dd.setAdapter(adapter)
+        val density = resources.displayMetrics.density
+        dd.dropDownHeight = (212 * density).toInt()
+        dd.dropDownVerticalOffset = (4 * density).toInt()
         val curIndex = entries.indexOfFirst { it.first == EmyPrefs.getMode(this) }.coerceAtLeast(0)
         // Alan içinde yalnızca kısa başlık görünür; uzun açıklama yalnızca menü öğesinde
         dd.setText(entries[curIndex].second, false)
