@@ -582,9 +582,9 @@ class MainActivity : AppCompatActivity() {
             "Başlat'a dokun; yalnızca seçtiğin uygulamalar yerel DPI/DNS atlatmadan geçer."
         }
         btnToggleVpn.text = if (on) "Durdur" else "Başlat"
-        // Başlat: primary dolgu. Durdur: tema uyumlu tonal errorContainer (neon kırmızı yerine)
-        val toggleBg = ContextCompat.getColor(this, if (on) R.color.md_error_container else R.color.md_primary)
-        val toggleFg = ContextCompat.getColor(this, if (on) R.color.md_on_error_container else R.color.md_on_primary)
+        // Başlat: primary dolgu. Durdur: nötr tonal secondaryContainer (kırmızı tonu yok, tema uyumlu)
+        val toggleBg = ContextCompat.getColor(this, if (on) R.color.md_secondary_container else R.color.md_primary)
+        val toggleFg = ContextCompat.getColor(this, if (on) R.color.md_on_secondary_container else R.color.md_on_primary)
         btnToggleVpn.backgroundTintList = ColorStateList.valueOf(toggleBg)
         btnToggleVpn.setTextColor(toggleFg)
         btnToggleVpn.setIconTint(ColorStateList.valueOf(toggleFg))

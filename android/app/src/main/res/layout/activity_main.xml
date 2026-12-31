@@ -286,7 +286,8 @@
                                 android:layout_height="wrap_content"
                                 android:minHeight="48dp"
                                 app:thumbTint="@color/switch_thumb"
-                                app:trackTint="@color/switch_track" />
+                                app:trackTint="@color/switch_track"
+                                app:useMaterialThemeColors="false" />
                         </LinearLayout>
 
                         <View
@@ -346,7 +347,8 @@
                                 android:layout_height="wrap_content"
                                 android:minHeight="48dp"
                                 app:thumbTint="@color/switch_thumb"
-                                app:trackTint="@color/switch_track" />
+                                app:trackTint="@color/switch_track"
+                                app:useMaterialThemeColors="false" />
                         </LinearLayout>
 
                         <View
@@ -407,7 +409,8 @@
                                 android:layout_height="wrap_content"
                                 android:minHeight="48dp"
                                 app:thumbTint="@color/switch_thumb"
-                                app:trackTint="@color/switch_track" />
+                                app:trackTint="@color/switch_track"
+                                app:useMaterialThemeColors="false" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -777,6 +780,7 @@
                             android:fontFamily="@font/googlesans_medium"
                             app:thumbTint="@color/switch_thumb"
                             app:trackTint="@color/switch_track"
+                            app:useMaterialThemeColors="false"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="48dp"
@@ -969,7 +973,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
                                     android:fontFamily="@font/googlesans_regular"
-                                    android:text="v3.2.1 kullanıyorsun"
+                                    android:text="v3.2.2 kullanıyorsun"
                                     android:textColor="@color/md_on_surface_variant"
                                     android:textSize="12.5sp" />
                             </LinearLayout>
@@ -989,6 +993,7 @@
                             android:fontFamily="@font/googlesans_medium"
                             app:thumbTint="@color/switch_thumb"
                             app:trackTint="@color/switch_track"
+                            app:useMaterialThemeColors="false"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="48dp"
